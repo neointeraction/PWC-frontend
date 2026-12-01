@@ -1,0 +1,427 @@
+import React, { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import dayjs from 'dayjs';
+import styled from 'styled-components';
+import {
+  RiBriefcase4Line,
+  RiAddLine,
+  RiPencilLine,
+  RiDeleteBinLine,
+  RiCalendarLine,
+} from 'react-icons/ri';
+import { PageHeader } from '@/components/PageHeader';
+import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ROUTES } from '@/constants';
+import { useToast } from '@/hooks';
+import {
+  useCareerPortfolioStore,
+  PortfolioCategory,
+  PortfolioItem,
+} from '@/store/careerPortfolio.store';
+import { PORTFOLIO_CATEGORIES, getCategory } from './portfolioConfig';
+import { PortfolioItemModal } from './PortfolioItemModal';
+
+// UI mockup — student's Career Portfolio. Text-only entries (no image upload by design).
+
+const Container = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+`;
+
+const CategoryTabs = styled.div`
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+
+  @media (max-width: 900px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+`;
+
+const CategoryTab = styled.button<{ $active: boolean }>`
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 8px;
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid ${({ $active }) => ($active ? 'transparent' : '#e9ddfb')};
+  color: ${({ $active }) => ($active ? '#fff' : '#3b0f7a')};
+  background: ${({ $active }) =>
+    $active ? 'linear-gradient(135deg, #4c1d95, #7c3aed)' : '#ffffff'};
+  box-shadow: ${({ $active }) => ($active ? '0 8px 20px rgba(91, 33, 182, 0.3)' : 'none')};
+  transition: all 0.15s ease;
+
+  strong {
+    font-size: 13px;
+  }
+  span {
+    font-size: 12px;
+    opacity: 0.85;
+  }
+
+  &::after {
+    content: '';
+    display: ${({ $active }) => ($active ? 'block' : 'none')};
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    transform: translateX(-50%) rotate(45deg);
+    background: #6d28d9;
+  }
+
+  &:hover {
+    border-color: ${({ $active }) => ($active ? 'transparent' : '#c4b5fd')};
+  }
+`;
+
+const Panel = styled.div`
+  padding: 18px;
+  border-radius: 10px;
+  border: 1px solid #e9ddfb;
+  background: linear-gradient(180deg, #faf5ff 0%, #ffffff 120px);
+`;
+
+const PanelHead = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+
+  h2 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #3b0f7a;
+
+    svg {
+      color: #6d28d9;
+    }
+  }
+`;
+
+const List = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+`;
+
+const Row = styled.div`
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto auto;
+  gap: 16px;
+  align-items: center;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid #f1e8fd;
+  background: #fff;
+  transition: box-shadow 0.15s ease;
+
+  &:hover {
+    box-shadow: 0 4px 14px rgba(91, 33, 182, 0.08);
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+`;
+
+const RowIcon = styled.div`
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6d28d9;
+  background: #f3e8ff;
+`;
+
+const RowMain = styled.div`
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #5b21b6;
+  }
+  p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: ${({ theme }) => theme.colors.textSecondary};
+  }
+`;
+
+const Tags = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+`;
+
+const TagPill = styled.span<{ $primary?: boolean }>`
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  color: ${({ $primary }) => ($primary ? '#5b21b6' : '#475569')};
+  background: ${({ $primary }) => ($primary ? '#f3e8ff' : '#f1f5f9')};
+`;
+
+const DateCell = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 16px;
+  border-right: 1px solid ${({ theme }) => theme.colors.border};
+  font-size: 12px;
+  white-space: nowrap;
+  color: ${({ theme }) => theme.colors.textSecondary};
+
+  @media (max-width: 640px) {
+    display: none;
+  }
+`;
+
+const Actions = styled.div`
+  display: flex;
+  gap: 8px;
+
+  @media (max-width: 640px) {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+`;
+
+const IconBtn = styled.button<{ $danger?: boolean }>`
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.surfaceHover};
+  color: ${({ theme }) => theme.colors.textSecondary};
+
+  &:hover {
+    color: ${({ theme, $danger }) => ($danger ? theme.colors.danger : theme.colors.primary)};
+    border-color: ${({ theme, $danger }) => ($danger ? theme.colors.danger : theme.colors.primary)};
+  }
+`;
+
+const SkillCloud = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+`;
+
+const SkillChip = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #e9d5ff;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5b21b6;
+
+  button {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #f5f3ff;
+    color: ${({ theme }) => theme.colors.textSecondary};
+    cursor: pointer;
+
+    &:hover {
+      color: ${({ theme }) => theme.colors.primary};
+    }
+  }
+`;
+
+const isCategory = (v: string | null): v is PortfolioCategory =>
+  PORTFOLIO_CATEGORIES.some(c => c.id === v);
+
+export const CareerPortfolioPage: React.FC = () => {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get('tab');
+  const active: PortfolioCategory = isCategory(tabParam) ? tabParam : 'projects';
+  const category = getCategory(active);
+
+  const { items, addItem, updateItem, removeItem } = useCareerPortfolioStore();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editing, setEditing] = useState<PortfolioItem | null>(null);
+  const [deleting, setDeleting] = useState<PortfolioItem | null>(null);
+
+  const list = items
+    .filter(i => i.category === active)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const openAdd = () => {
+    setEditing(null);
+    setIsModalOpen(true);
+  };
+
+  const openEdit = (item: PortfolioItem) => {
+    setEditing(item);
+    setIsModalOpen(true);
+  };
+
+  return (
+    <Container>
+      <PageHeader
+        title="My Career Portfolio"
+        subtitle="Showcase your learning, projects, skills and achievements in one place."
+        breadcrumbs={[
+          { label: 'Dashboard', href: ROUTES.STUDENT_PORTAL },
+          { label: 'Career Portfolio' },
+        ]}
+        onBack={() => navigate(ROUTES.STUDENT_PORTAL)}
+      />
+
+      <CategoryTabs role="tablist">
+        {PORTFOLIO_CATEGORIES.map(c => (
+          <CategoryTab
+            key={c.id}
+            type="button"
+            role="tab"
+            aria-selected={c.id === active}
+            $active={c.id === active}
+            onClick={() => setParams({ tab: c.id }, { replace: true })}
+          >
+            {c.icon(22)}
+            <strong>{c.label}</strong>
+            <span>({items.filter(i => i.category === c.id).length})</span>
+          </CategoryTab>
+        ))}
+      </CategoryTabs>
+
+      <Panel>
+        <PanelHead>
+          <h2>
+            {category.icon(24)} {category.label} ({list.length})
+          </h2>
+          <Button leftIcon={<RiAddLine size={16} />} onClick={openAdd}>
+            Add {category.singular}
+          </Button>
+        </PanelHead>
+
+        {list.length === 0 ? (
+          <EmptyState
+            icon={<RiBriefcase4Line size={32} />}
+            title={`No ${category.label.toLowerCase()} yet`}
+            description={`Add your first ${category.singular.toLowerCase()} to start building your portfolio.`}
+          />
+        ) : category.compact ? (
+          <SkillCloud>
+            {list.map(item => (
+              <SkillChip key={item.id}>
+                {item.title}
+                <button type="button" aria-label="Edit" onClick={() => openEdit(item)}>
+                  <RiPencilLine size={13} />
+                </button>
+                <button type="button" aria-label="Delete" onClick={() => setDeleting(item)}>
+                  <RiDeleteBinLine size={13} />
+                </button>
+              </SkillChip>
+            ))}
+          </SkillCloud>
+        ) : (
+          <List>
+            {list.map(item => (
+              <Row key={item.id}>
+                <RowIcon>{category.icon(24)}</RowIcon>
+                <RowMain>
+                  <h3>{item.title}</h3>
+                  {item.description && <p>{item.description}</p>}
+                  {item.tags.length > 0 && (
+                    <Tags>
+                      {item.tags.map((t, i) => (
+                        <TagPill key={t} $primary={i === 0}>
+                          {t}
+                        </TagPill>
+                      ))}
+                    </Tags>
+                  )}
+                </RowMain>
+                <DateCell>
+                  <RiCalendarLine size={14} /> {dayjs(`${item.date}-01`).format('MMM YYYY')}
+                </DateCell>
+                <Actions>
+                  <IconBtn type="button" aria-label="Edit" onClick={() => openEdit(item)}>
+                    <RiPencilLine size={16} />
+                  </IconBtn>
+                  <IconBtn
+                    type="button"
+                    $danger
+                    aria-label="Delete"
+                    onClick={() => setDeleting(item)}
+                  >
+                    <RiDeleteBinLine size={16} />
+                  </IconBtn>
+                </Actions>
+              </Row>
+            ))}
+          </List>
+        )}
+      </Panel>
+
+      <PortfolioItemModal
+        isOpen={isModalOpen}
+        category={category}
+        editing={editing}
+        onClose={() => setIsModalOpen(false)}
+        onSave={draft => {
+          if (editing) {
+            updateItem({ ...editing, ...draft });
+            toast.success('Saved', `${category.singular} updated.`);
+          } else {
+            addItem({ ...draft, category: active });
+            toast.success('Added', `${category.singular} added to your portfolio.`);
+          }
+          setIsModalOpen(false);
+        }}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleting)}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (deleting) removeItem(deleting.id);
+          setDeleting(null);
+          toast.info('Removed', `${category.singular} removed from your portfolio.`);
+        }}
+        title={`Delete ${category.singular.toLowerCase()}?`}
+        description={`"${deleting?.title}" will be removed from your portfolio.`}
+        confirmLabel="Delete"
+        isDangerous
+      />
+    </Container>
+  );
+};
+
+export default CareerPortfolioPage;

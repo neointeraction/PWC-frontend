@@ -21,6 +21,8 @@ export const ROUTES = {
   STUDENTS_CREDENTIALS: '/students/credentials',
   SESSIONS: '/sessions',
   CAREER_LIBRARY: '/career-library',
+  CAREER_DASHBOARD: '/career-dashboard',
+  CAREER_PORTFOLIO: '/career-portfolio',
   CAREER_PENDING: '/career-library/pending',
   PROGRESS: '/progress',
   SETTINGS: '/settings',

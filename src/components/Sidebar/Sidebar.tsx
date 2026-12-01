@@ -8,11 +8,13 @@ import {
   RiFolderLine,
   RiUserHeartLine,
   RiArrowLeftSLine,
-  RiCalendarEventLine,
   RiTimeLine,
+  RiNewspaperLine,
+  RiBriefcase4Line,
 } from 'react-icons/ri';
 import { useSidebarStore, useAuthStore } from '@/store';
 import { ROUTES } from '@/constants';
+import { AskUsSidebarCard } from '@/components/AskUs';
 import logoImg from '@/assets/logo.jpg';
 import {
   SidebarWrapper,
@@ -48,6 +50,11 @@ export const Sidebar: React.FC = () => {
       icon: <RiTeamLine size={18} />,
     },
     {
+      label: 'Career Dashboard',
+      href: ROUTES.CAREER_DASHBOARD,
+      icon: <RiNewspaperLine size={18} />,
+    },
+    {
       label: 'Career Library',
       href: ROUTES.CAREER_LIBRARY,
       icon: <RiBookOpenLine size={18} />,
@@ -71,6 +78,11 @@ export const Sidebar: React.FC = () => {
       icon: <RiUserHeartLine size={18} />,
     },
     {
+      label: 'Career Dashboard',
+      href: ROUTES.CAREER_DASHBOARD,
+      icon: <RiNewspaperLine size={18} />,
+    },
+    {
       label: 'Career Library',
       href: ROUTES.CAREER_LIBRARY,
       icon: <RiBookOpenLine size={18} />,
@@ -84,14 +96,14 @@ export const Sidebar: React.FC = () => {
 
   const counselorNavItems = [
     {
-      label: 'Upcoming sessions',
-      href: ROUTES.UPCOMING_SESSIONS,
-      icon: <RiCalendarEventLine size={18} />,
-    },
-    {
       label: 'All Sessions',
       href: ROUTES.SESSIONS,
       icon: <RiTimeLine size={18} />,
+    },
+    {
+      label: 'Career Dashboard',
+      href: ROUTES.CAREER_DASHBOARD,
+      icon: <RiNewspaperLine size={18} />,
     },
     {
       label: 'Career Library',
@@ -110,6 +122,16 @@ export const Sidebar: React.FC = () => {
       label: 'Dashboard',
       href: ROUTES.STUDENT_PORTAL,
       icon: <RiDashboardLine size={18} />,
+    },
+    {
+      label: 'Career Portfolio',
+      href: ROUTES.CAREER_PORTFOLIO,
+      icon: <RiBriefcase4Line size={18} />,
+    },
+    {
+      label: 'Career Dashboard',
+      href: ROUTES.CAREER_DASHBOARD,
+      icon: <RiNewspaperLine size={18} />,
     },
     {
       label: 'Career Library',
@@ -158,6 +180,12 @@ export const Sidebar: React.FC = () => {
           ))}
         </NavSection>
       </SidebarNav>
+
+      {(isStudent || isCounselor) && (
+        <div style={{ padding: isCollapsed ? '0 8px 12px' : '0 12px 12px' }}>
+          <AskUsSidebarCard collapsed={isCollapsed} />
+        </div>
+      )}
 
       <SidebarFooter $collapsed={isCollapsed}>
         <CollapseButton

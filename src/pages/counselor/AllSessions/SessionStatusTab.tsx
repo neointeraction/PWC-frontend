@@ -1,0 +1,285 @@
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import styled from 'styled-components';
+import {
+  RiSearchLine,
+  RiFlag2Fill,
+  RiCalendarLine,
+  RiEyeLine,
+  RiDownload2Line,
+} from 'react-icons/ri';
+import { Input } from '@/components/Input';
+import { Select } from '@/components/Select';
+import { Table, Column } from '@/components/Table';
+import { Button } from '@/components/Button';
+import { Tooltip } from '@/components';
+import { projectService } from '@/services/project.service';
+import { ProjectStudentDetail } from '@/types/project.types';
+import { useToast } from '@/hooks';
+import { formatDate } from '@/utils';
+import { PROJECT_STAGES_OPTIONS } from '@/pages/projects/ProjectStudentsPage/ProjectStudentsPage';
+import { StudentFollowUpModal } from '@/pages/projects/components/StudentFollowUpModal';
+import {
+  FilterBar,
+  FiltersLeft,
+  FiltersRight,
+  SearchWrapper,
+  StudentNameButton,
+  StageCellWrapper,
+  CounselorWrapper,
+  CounselorIdBadge,
+  GradeBadge,
+  DateCellWrapper,
+  FlagIconWrapper,
+  FlagFilterButton,
+} from '@/pages/projects/ProjectStudentsPage/ProjectStudentsPage.styles';
+
+// UI mockup: reuses the admin Project Students table (mock data) for the counsellor's
+// "Session status" tab. Chart actions only show a toast for now.
+
+const ChartActionsWrapper = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+`;
+
+// Chart actions unlock once the student has booked a session.
+const CHART_UNLOCK_STAGES = new Set([
+  'Session Booked',
+  'Session 1 Completed',
+  'Session 2 Completed',
+  'Feedback — Student',
+  'Feedback — Parent',
+  'Report Downloaded',
+]);
+
+interface SessionStatusTabProps {
+  projectId: string;
+}
+
+export const SessionStatusTab: React.FC<SessionStatusTabProps> = ({ projectId }) => {
+  const toast = useToast();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [stageFilter, setStageFilter] = useState('all');
+  const [isFlagFilterActive, setIsFlagFilterActive] = useState(false);
+  const [page, setPage] = useState(1);
+  const [viewingStudent, setViewingStudent] = useState<ProjectStudentDetail | null>(null);
+  const limit = 10;
+
+  const { data: students = [], isLoading } = useQuery({
+    queryKey: ['projectStudents', projectId],
+    queryFn: () => projectService.getProjectStudents(projectId),
+  });
+
+  const totalFlaggedCount = students.filter(s => s.isFlagged).length;
+
+  const filteredStudents = students.filter(std => {
+    if (isFlagFilterActive && !std.isFlagged) return false;
+    if (stageFilter !== 'all' && std.stage !== stageFilter) return false;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      return (
+        std.name.toLowerCase().includes(q) ||
+        (std.studentId?.toLowerCase().includes(q) ?? false) ||
+        (std.grade?.toLowerCase().includes(q) ?? false) ||
+        (std.stage?.toLowerCase().includes(q) ?? false) ||
+        (std.counselorName?.toLowerCase().includes(q) ?? false)
+      );
+    }
+    return true;
+  });
+
+  const mockAction = (label: string, row: ProjectStudentDetail) =>
+    toast.info(label, `${label} for ${row.name} (mockup — not wired yet).`);
+
+  const columns: Column<ProjectStudentDetail>[] = [
+    {
+      key: 'studentId',
+      header: 'Student ID',
+      width: '120px',
+      render: row => row.studentId || `ST${100 + (parseInt(row.id.replace(/\D/g, ''), 10) || 1)}`,
+    },
+    {
+      key: 'name',
+      header: 'Student Name',
+      width: '200px',
+      render: row => (
+        <StudentNameButton
+          type="button"
+          onClick={() => setViewingStudent(row)}
+          aria-label={`View details for ${row.name}`}
+        >
+          {row.name}
+        </StudentNameButton>
+      ),
+    },
+    {
+      key: 'grade',
+      header: 'Grade / Class',
+      width: '130px',
+      render: row => <GradeBadge>{row.grade}</GradeBadge>,
+    },
+    {
+      key: 'counselor',
+      header: 'Counselor',
+      width: '230px',
+      render: row => (
+        <CounselorWrapper>
+          <CounselorIdBadge>{row.counselorId || 'COU-01'}</CounselorIdBadge>
+          <span>{row.counselorName || row.session1?.counselorName || 'Dr. Rajeshwari Menon'}</span>
+        </CounselorWrapper>
+      ),
+    },
+    {
+      key: 'stage',
+      header: 'Current Stage',
+      width: '200px',
+      render: row => (
+        <StageCellWrapper>
+          <span>{row.stage || 'Login Activated'}</span>
+        </StageCellWrapper>
+      ),
+    },
+    {
+      key: 'stageCompletedDate',
+      header: 'Stage Date',
+      width: '160px',
+      render: row => {
+        const rawDate = row.stageCompletedDate || row.session1?.date;
+        return (
+          <DateCellWrapper>
+            <RiCalendarLine size={14} style={{ color: '#6B7280', flexShrink: 0 }} />
+            <span>{rawDate ? formatDate(rawDate) : '—'}</span>
+            {row.isFlagged && (
+              <Tooltip
+                content={`Stage inactive for ${row.daysInStage || 3} days (> 2 days threshold) — follow up required`}
+              >
+                <FlagIconWrapper>
+                  <RiFlag2Fill size={16} />
+                </FlagIconWrapper>
+              </Tooltip>
+            )}
+          </DateCellWrapper>
+        );
+      },
+    },
+    {
+      key: 'counsellorChart',
+      header: '',
+      width: '440px',
+      render: row => {
+        if (!CHART_UNLOCK_STAGES.has(row.stage || '')) return null;
+        return (
+          <ChartActionsWrapper>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<RiEyeLine size={14} />}
+              onClick={() => mockAction('View Chart', row)}
+            >
+              View Chart
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<RiDownload2Line size={14} />}
+              onClick={() => mockAction('Download Chart', row)}
+            >
+              Download Chart
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<RiDownload2Line size={14} />}
+              onClick={() => mockAction('Download Compass', row)}
+            >
+              Download Compass
+            </Button>
+          </ChartActionsWrapper>
+        );
+      },
+    },
+  ];
+
+  return (
+    <>
+      <FilterBar style={{ marginBottom: '24px' }}>
+        <FiltersLeft>
+          <SearchWrapper>
+            <Input
+              placeholder="Search student, ID, stage or counselor..."
+              leftIcon={<RiSearchLine size={16} />}
+              value={searchQuery}
+              onChange={e => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+            />
+          </SearchWrapper>
+          <div style={{ width: '260px' }}>
+            <Select
+              value={stageFilter}
+              onChange={e => {
+                setStageFilter(e.target.value);
+                setPage(1);
+              }}
+              options={PROJECT_STAGES_OPTIONS}
+            />
+          </div>
+        </FiltersLeft>
+
+        <FiltersRight>
+          <FlagFilterButton
+            type="button"
+            $active={isFlagFilterActive}
+            onClick={() => {
+              setIsFlagFilterActive(prev => !prev);
+              setPage(1);
+            }}
+            aria-label="Filter by Overdue Flag"
+          >
+            <RiFlag2Fill size={16} />
+            <span>{isFlagFilterActive ? 'Showing Flagged' : `Flagged (${totalFlaggedCount})`}</span>
+          </FlagFilterButton>
+        </FiltersRight>
+      </FilterBar>
+
+      <Table
+        columns={columns}
+        data={filteredStudents.slice((page - 1) * limit, page * limit)}
+        isLoading={isLoading}
+        keyExtractor={row => row.id}
+        emptyMessage="No students found matching filters."
+        pagination={{
+          page,
+          limit,
+          total: filteredStudents.length,
+          totalPages: Math.ceil(filteredStudents.length / limit) || 1,
+          onPageChange: setPage,
+        }}
+      />
+
+      <StudentFollowUpModal
+        isOpen={Boolean(viewingStudent)}
+        onClose={() => setViewingStudent(null)}
+        student={viewingStudent}
+        onRetest={() => {
+          toast.success('Retest Requested', 'Retest requested (mockup).');
+          setViewingStudent(null);
+        }}
+        onDiscontinue={() => {
+          toast.success('Student Discontinued', 'Student discontinued (mockup).');
+          setViewingStudent(null);
+        }}
+        onSave={() => {
+          toast.success('Student Saved', 'Follow-up updated (mockup).');
+          setViewingStudent(null);
+        }}
+      />
+    </>
+  );
+};
+
+export default SessionStatusTab;

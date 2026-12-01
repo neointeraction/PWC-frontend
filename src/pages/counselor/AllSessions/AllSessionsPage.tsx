@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import {
@@ -10,6 +10,8 @@ import {
   RiArrowUpLine,
   RiArrowDownLine,
   RiArrowDownSLine,
+  RiCalendarCheckLine,
+  RiCalendarEventLine,
 } from 'react-icons/ri';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -25,6 +27,13 @@ import {
 } from '@/services/counselorSessions.service';
 import { isWithinJoinWindow, hasJoinWindowClosed, sessionsService } from '@/services/sessions.service';
 import { getApiErrorMessage } from '@/utils';
+import { Tabs } from '@/components/Tabs';
+import { UpdateAvailabilityModal } from './UpdateAvailabilityModal';
+import { SessionStatusTab } from './SessionStatusTab';
+import { AssignStudentModal } from '@/pages/projects/ProjectSessionsPage/AssignStudentModal';
+import { useAuthStore } from '@/store/auth.store';
+import { projectService } from '@/services/project.service';
+import { CounselorSession } from '@/types/project.types';
 import { ROUTES } from '@/constants';
 import {
   Container,
@@ -67,7 +76,7 @@ export const AllSessionsPage: React.FC = () => {
     enabled: !!me?.id,
     staleTime: 30_000,
   });
-  const sessions = board?.rows ?? [];
+  const boardRows = board?.rows;
   const projectSummaries = board?.projectSummaries ?? [];
 
   // POST /sessions/{id}/join — this click is the actual signal the backend uses to know
@@ -90,8 +99,20 @@ export const AllSessionsPage: React.FC = () => {
 
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const counselorName = useAuthStore(s => s.user?.name) || 'Counsellor';
+  // UI-only (not yet bound to the backend): slots added via "Update My Availability" are
+  // layered over the real board rows locally.
+  const [localSlots, setLocalSlots] = useState<CounselorSessionRow[]>([]);
+  const [assigning, setAssigning] = useState<CounselorSessionRow | null>(null);
   const [dateFilter, setDateFilter] = useState<string>('');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  type TabId = 'sessions' | 'status' | 'upcoming';
+  const tabParam = params.get('tab');
+  const activeTab: TabId =
+    tabParam === 'status' || tabParam === 'upcoming' ? tabParam : 'sessions';
+  const setActiveTab = (tab: TabId) => setParams({ tab }, { replace: true });
+  const [isAvailabilityOpen, setIsAvailabilityOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -99,6 +120,12 @@ export const AllSessionsPage: React.FC = () => {
       setSelectedProjectId(projectSummaries[0].projectId);
     }
   }, [projectSummaries, selectedProjectId]);
+
+  const sessions: CounselorSessionRow[] = useMemo(
+    () =>
+      [...(boardRows ?? []), ...localSlots],
+    [boardRows, localSlots]
+  );
 
   const selectedProject: CounselorProjectSummary | undefined = projectSummaries.find(
     p => p.projectId === selectedProjectId
@@ -129,6 +156,67 @@ export const AllSessionsPage: React.FC = () => {
         return sortOrder === 'asc' ? timeA - timeB : timeB - timeA;
       });
   }, [sessions, selectedProjectId, dateFilter, sortOrder]);
+
+  // Upcoming tab: booked sessions that haven't finished yet (join window lasts 6h after start).
+  const upcomingSessions = useMemo(() => {
+    const cutoff = Date.now() - 6 * 60 * 60 * 1000;
+    return sessions
+      .filter(s => s.isBooked && new Date(s.dateTime).getTime() >= cutoff)
+      .sort((a, b) => {
+        const timeA = new Date(a.dateTime).getTime();
+        const timeB = new Date(b.dateTime).getTime();
+        return sortOrder === 'asc' ? timeA - timeB : timeB - timeA;
+      });
+  }, [sessions, sortOrder]);
+
+  // Uploaded availability → new open (NB) slots in the Sessions table.
+  const handleAvailabilitySaved = (
+    slots: { date: string; startTime: string; endTime: string }[]
+  ) => {
+    const created: CounselorSessionRow[] = slots.map((slot, i) => {
+      const parsed = dayjs(`${slot.date} ${slot.startTime}`);
+      const start = parsed.isValid() ? parsed : dayjs().add(1, 'day');
+      return {
+        id: `slot-${Date.now()}-${i}`,
+        institutionName: selectedProject?.instituteName || selectedProject?.name || '',
+        projectId: selectedProjectId ?? undefined,
+        projectName: selectedProject?.name,
+        sessionTitle: 'Open slot',
+        scheduledDate: start.format('YYYY-MM-DD'),
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        dateTime: start.toISOString(),
+        timeSlot: `${slot.startTime} - ${slot.endTime}`,
+        isBooked: false,
+        isCompleted: false,
+        counsellorJoinedAt: null,
+        counsellorNoShow: false,
+      };
+    });
+    setLocalSlots(prev => [...prev, ...created]);
+  };
+
+  // POST /sessions — book the chosen student into this slot's time with this counsellor.
+  const assignMutation = useMutation({
+    mutationFn: (input: { row: CounselorSessionRow; studentId: string; sessionType: 'S1' | 'S2' }) =>
+      projectService.assignStudentToSlot({
+        studentId: input.studentId,
+        counsellorId: me!.id,
+        sessionType: input.sessionType,
+        date: input.row.scheduledDate,
+        startTime: input.row.startTime,
+        endTime: input.row.endTime,
+      }),
+    onSuccess: (_data, { row }) => {
+      setLocalSlots(prev => prev.filter(s => s.id !== row.id));
+      queryClient.invalidateQueries({ queryKey: ['counselor-sessions-board', me?.id] });
+      toast.success('Student Assigned', `Student assigned to the slot on ${dayjs(row.dateTime).format('DD MMM YYYY')}.`);
+      setAssigning(null);
+    },
+    onError: (err: unknown) => {
+      toast.error('Assign Failed', getApiErrorMessage(err, 'Unable to assign the student to this slot.'));
+    },
+  });
 
   const handleToggleDateSort = () => {
     setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
@@ -255,19 +343,16 @@ export const AllSessionsPage: React.FC = () => {
         cell: (row: CounselorSessionRow) => {
           if (!row.isBooked) {
             return (
-              <span
-                style={{
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  color: '#64748B',
-                  backgroundColor: '#F1F5F9',
-                  padding: '4px 10px',
-                  borderRadius: '4px',
-                  border: '1px solid #E2E8F0',
-                }}
-              >
-                Unbooked
-              </span>
+              <Tooltip content="Assign Student to Slot">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-label="Assign Student to Slot"
+                  onClick={() => setAssigning(row)}
+                >
+                  <RiCalendarEventLine size={16} />
+                </Button>
+              </Tooltip>
             );
           }
 
@@ -317,12 +402,19 @@ export const AllSessionsPage: React.FC = () => {
 
   return (
     <Container>
-      <PageHeader
-        title="All Sessions"
-      />
+      <PageHeader title="Manage Sessions" />
 
-      {/* Top Institution Selector */}
-      {selectedProject && (
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: '16px',
+          flexWrap: 'wrap',
+        }}
+      >
+        {/* Top Institution Selector */}
+        {selectedProject && (
         <InstitutionSelectorCard ref={dropdownRef}>
           <InstitutionTriggerButton
             type="button"
@@ -362,7 +454,15 @@ export const AllSessionsPage: React.FC = () => {
             </InstitutionDropdownMenu>
           )}
         </InstitutionSelectorCard>
-      )}
+        )}
+
+        <Button
+          leftIcon={<RiCalendarCheckLine size={16} />}
+          onClick={() => setIsAvailabilityOpen(true)}
+        >
+          Update My Availability
+        </Button>
+      </div>
 
       {/* 3 Summary Metric Cards */}
       {selectedProject && (
@@ -386,35 +486,92 @@ export const AllSessionsPage: React.FC = () => {
 
       {/* Table Card */}
       <Card>
-        <TableFilterToolbar>
-          <DateFilterWrapper>
-            <div style={{ width: '220px' }}>
-              <DatePicker
-                selected={dateFilter ? new Date(dateFilter) : null}
-                onChange={(date: Date | null) =>
-                  setDateFilter(date ? dayjs(date).format('YYYY-MM-DD') : '')
-                }
-                placeholderText="Filter by date"
-                isClearable
-              />
-            </div>
-            {dateFilter && (
-              <ClearDateButton type="button" onClick={() => setDateFilter('')}>
-                Clear Filter
-              </ClearDateButton>
-            )}
-          </DateFilterWrapper>
-        </TableFilterToolbar>
+        <div style={{ marginBottom: '16px' }}>
+          <Tabs
+            tabs={[
+              { id: 'sessions', label: 'Sessions' },
+              { id: 'status', label: 'Session Status' },
+              { id: 'upcoming', label: 'Upcoming Sessions' },
+            ]}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            layoutId="counselorSessionsTabIndicator"
+          />
+        </div>
 
-        <Table
-          data={sortedAndFilteredSessions}
-          columns={columns}
-          keyExtractor={row => row.id}
-          emptyMessage={
-            isMeLoading || isBoardLoading ? 'Loading sessions…' : 'No sessions found for the selected date.'
-          }
-        />
+        {activeTab === 'sessions' ? (
+          <>
+            <TableFilterToolbar>
+              <DateFilterWrapper>
+                <div style={{ width: '220px' }}>
+                  <DatePicker
+                    selected={dateFilter ? new Date(dateFilter) : null}
+                    onChange={(date: Date | null) =>
+                      setDateFilter(date ? dayjs(date).format('YYYY-MM-DD') : '')
+                    }
+                    placeholderText="Filter by date"
+                    isClearable
+                  />
+                </div>
+                {dateFilter && (
+                  <ClearDateButton type="button" onClick={() => setDateFilter('')}>
+                    Clear Filter
+                  </ClearDateButton>
+                )}
+              </DateFilterWrapper>
+            </TableFilterToolbar>
+
+            <Table
+              data={sortedAndFilteredSessions}
+              columns={columns}
+              keyExtractor={row => row.id}
+              emptyMessage={
+                isMeLoading || isBoardLoading ? 'Loading sessions…' : 'No sessions found for the selected date.'
+              }
+            />
+          </>
+        ) : activeTab === 'upcoming' ? (
+          <Table
+            data={upcomingSessions}
+            columns={columns}
+            keyExtractor={row => row.id}
+            emptyMessage="No upcoming sessions."
+          />
+        ) : (
+          <SessionStatusTab projectId={selectedProjectId ?? ''} />
+        )}
       </Card>
+
+      <UpdateAvailabilityModal
+        isOpen={isAvailabilityOpen}
+        onClose={() => setIsAvailabilityOpen(false)}
+        projectName={selectedProject?.instituteName || selectedProject?.name || ''}
+        onSaved={handleAvailabilitySaved}
+      />
+
+      <AssignStudentModal
+        isOpen={Boolean(assigning)}
+        onClose={() => setAssigning(null)}
+        session={assigning ? ({ counselorName } as CounselorSession) : null}
+        slot={
+          assigning
+            ? {
+                id: assigning.id,
+                date: dayjs(assigning.dateTime).format('DD MMM YYYY'),
+                time: assigning.timeSlot,
+                slotDate: assigning.scheduledDate,
+                startTime: assigning.startTime,
+                endTime: assigning.endTime,
+                isBooked: false,
+              }
+            : null
+        }
+        projectId={assigning?.projectId}
+        onSave={({ studentId, sessionType }) =>
+          assigning && assignMutation.mutate({ row: assigning, studentId, sessionType })
+        }
+        isSaving={assignMutation.isPending}
+      />
     </Container>
   );
 };

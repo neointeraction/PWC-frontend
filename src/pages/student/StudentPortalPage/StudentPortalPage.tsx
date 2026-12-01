@@ -40,6 +40,7 @@ import {
 } from '@/services/sessions.service';
 import { getApiErrorMessage } from '@/utils';
 import { StudentProfileFormModal } from './components/StudentProfileFormModal';
+import { CompassOverview } from './components/CompassOverview';
 import {
   PortalContainer,
   WelcomeBanner,
@@ -781,6 +782,9 @@ export const StudentPortalPage: React.FC = () => {
           </TestWidgetCard>
         );
       })()}
+
+      {/* kREATE Compass highlights — shown once the report is complete */}
+      {isStudentFeedbackSubmitted && <CompassOverview />}
 
       {/* Student Profile Form Modal */}
       <StudentProfileFormModal

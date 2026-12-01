@@ -24,6 +24,12 @@ const SettingsPage = lazy(() =>
 const TenantManagementPage = lazy(() =>
   import('@/pages/tenant-management').then(m => ({ default: m.TenantManagementPage }))
 );
+const CareerPortfolioPage = lazy(() =>
+  import('@/pages/student/CareerPortfolioPage').then(m => ({ default: m.CareerPortfolioPage }))
+);
+const CareerDashboardPage = lazy(() =>
+  import('@/pages/career-library').then(m => ({ default: m.CareerDashboardPage }))
+);
 const CareerListPage = lazy(() =>
   import('@/pages/career-library').then(m => ({ default: m.CareerListPage }))
 );
@@ -44,9 +50,6 @@ const ReportsPage = lazy(() =>
 );
 const CounselorsListPage = lazy(() =>
   import('@/pages/counselors').then(m => ({ default: m.CounselorsListPage }))
-);
-const UpcomingSessionsPage = lazy(() =>
-  import('@/pages/counselor/UpcomingSessions').then(m => ({ default: m.UpcomingSessionsPage }))
 );
 const AllSessionsPage = lazy(() =>
   import('@/pages/counselor/AllSessions').then(m => ({ default: m.AllSessionsPage }))
@@ -202,7 +205,11 @@ export const AppRoutes: React.FC = () => {
           <Route path={ROUTES.ASSESSMENT_FORM} element={<AssessmentFormPage />} />
           <Route path={ROUTES.BOOK_SESSIONS} element={<BookSessionsPage />} />
           <Route path={ROUTES.COUNSELING} element={<StudentCounselingPage />} />
-          <Route path={ROUTES.UPCOMING_SESSIONS} element={<UpcomingSessionsPage />} />
+          {/* Upcoming sessions now live as a tab on Manage Sessions */}
+          <Route
+            path={ROUTES.UPCOMING_SESSIONS}
+            element={<Navigate to={`${ROUTES.SESSIONS}?tab=upcoming`} replace />}
+          />
           <Route path={ROUTES.SESSIONS} element={<AllSessionsPage />} />
           <Route path={ROUTES.COUNSELOR_STUDENT_CHART} element={<StudentFormChartPage />} />
           <Route path={ROUTES.STUDENT_CHART_BY_STUDENT} element={<StudentFormChartPage />} />
@@ -220,6 +227,8 @@ export const AppRoutes: React.FC = () => {
               </SuperAdminRoute>
             }
           />
+          <Route path={ROUTES.CAREER_PORTFOLIO} element={<CareerPortfolioPage />} />
+          <Route path={ROUTES.CAREER_DASHBOARD} element={<CareerDashboardPage />} />
           <Route path={ROUTES.CAREER_LIBRARY} element={<CareerListPage />} />
           <Route path={ROUTES.REPORTS} element={<ReportsPage />} />
           <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
