@@ -147,6 +147,14 @@ const MAX_ROWS: Record<TableKey, number> = {
 
 const ManualBadge: React.FC = () => <Badge variant="warning">Manual Entry</Badge>;
 
+// Career Compass target-role table: Cluster, Industry, Domain, Target Role, Why It Fits,
+// Salary (India), Salary (Abroad), Fit Score, Student-Friendly Explanation, actions.
+// No Top Employers column — dropped so the text-heavy columns get the room.
+const TARGET_ROLE_GRID: React.CSSProperties = {
+  gridTemplateColumns: '110px 120px 140px 150px 1fr 110px 110px 110px 1fr 40px',
+  minWidth: '1180px',
+};
+
 const sameIds = (a: { id: string }[], b: { id: string }[]) =>
   a.length === b.length && a.every((row, i) => row.id === b[i].id);
 
@@ -782,17 +790,13 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
         </div>
         <CompTableContainer style={{ overflowX: 'auto' }}>
           <CompTableHeaderRow
-            style={{
-              gridTemplateColumns: '110px 120px 140px 150px 1fr 140px 100px 100px 110px 1fr 40px',
-              minWidth: '1300px',
-            }}
+            style={TARGET_ROLE_GRID}
           >
             <CompTableHeaderCell>Cluster</CompTableHeaderCell>
             <CompTableHeaderCell>Industry</CompTableHeaderCell>
             <CompTableHeaderCell>Domain</CompTableHeaderCell>
             <CompTableHeaderCell>Target Role</CompTableHeaderCell>
             <CompTableHeaderCell>Why It Fits</CompTableHeaderCell>
-            <CompTableHeaderCell>Top Employers</CompTableHeaderCell>
             <CompTableHeaderCell>Salary (India)</CompTableHeaderCell>
             <CompTableHeaderCell>Salary (Abroad)</CompTableHeaderCell>
             <CompTableHeaderCell>Fit Score</CompTableHeaderCell>
@@ -803,10 +807,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
           {targetRoleRows.map(row => (
             <CompDataRow
               key={row.id}
-              style={{
-                gridTemplateColumns: '110px 120px 140px 150px 1fr 140px 100px 100px 110px 1fr 40px',
-                minWidth: '1300px',
-              }}
+              style={TARGET_ROLE_GRID}
             >
               <CompParamCell style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
                 <span>{row.cluster}</span>
@@ -816,7 +817,6 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
               <CompResponseCell style={{ borderLeft: 'none' }}>{row.domain}</CompResponseCell>
               <CompResponseCell style={{ borderLeft: 'none' }}>{row.role}</CompResponseCell>
               <CompResponseCell style={{ borderLeft: 'none' }}>{row.whyItFits}</CompResponseCell>
-              <CompResponseCell style={{ borderLeft: 'none' }}>{row.topEmployers}</CompResponseCell>
               <CompResponseCell style={{ borderLeft: 'none' }}>{row.salaryIndia}</CompResponseCell>
               <CompResponseCell style={{ borderLeft: 'none' }}>{row.salaryAbroad}</CompResponseCell>
               <CompResponseCell style={{ borderLeft: 'none' }}>
@@ -918,8 +918,8 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
           <CompTableContainer style={{ overflowX: 'auto' }}>
             <CompTableHeaderRow
               style={{
-                gridTemplateColumns: '120px 180px 180px 150px 1fr 180px 100px 1fr 40px',
-                minWidth: '1320px',
+                gridTemplateColumns: '120px 180px 180px 150px 1fr 100px 1fr 40px',
+                minWidth: '1140px',
               }}
             >
               <CompTableHeaderCell>Cluster</CompTableHeaderCell>
@@ -927,7 +927,6 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
               <CompTableHeaderCell>Sub-Stream</CompTableHeaderCell>
               <CompTableHeaderCell>Specialization</CompTableHeaderCell>
               <CompTableHeaderCell>Reasoning</CompTableHeaderCell>
-              <CompTableHeaderCell>Key Exams</CompTableHeaderCell>
               <CompTableHeaderCell>Fit Score</CompTableHeaderCell>
               <CompTableHeaderCell>Student-Friendly Explanation</CompTableHeaderCell>
               <CompTableHeaderCell />
@@ -937,8 +936,8 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
               <CompDataRow
                 key={row.id}
                 style={{
-                  gridTemplateColumns: '120px 180px 180px 150px 1fr 180px 100px 1fr 40px',
-                  minWidth: '1320px',
+                  gridTemplateColumns: '120px 180px 180px 150px 1fr 100px 1fr 40px',
+                  minWidth: '1140px',
                 }}
               >
                 <CompParamCell style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
@@ -949,7 +948,6 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
                 <CompResponseCell style={{ borderLeft: 'none' }}>{row.subStream}</CompResponseCell>
                 <CompResponseCell style={{ borderLeft: 'none' }}>{row.specialization}</CompResponseCell>
                 <CompResponseCell style={{ borderLeft: 'none' }}>{row.reasoning}</CompResponseCell>
-                <CompResponseCell style={{ borderLeft: 'none' }}>{row.keyExams}</CompResponseCell>
                 <CompResponseCell style={{ borderLeft: 'none' }}>
                   {row.fitScore !== undefined ? (
                     <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
@@ -985,17 +983,15 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
             <CompTableHeaderRow
               style={{
                 gridTemplateColumns:
-                  '200px 140px 120px minmax(200px, 1fr) 160px 130px 140px 160px 40px',
-                minWidth: '1290px',
+                  '200px 140px 120px minmax(200px, 1fr) 130px minmax(220px, 1fr) 40px',
+                minWidth: '1090px',
               }}
             >
               <CompTableHeaderCell>College Name</CompTableHeaderCell>
               <CompTableHeaderCell>Location</CompTableHeaderCell>
               <CompTableHeaderCell>Type</CompTableHeaderCell>
               <CompTableHeaderCell>Course</CompTableHeaderCell>
-              <CompTableHeaderCell>Entrance Exam</CompTableHeaderCell>
               <CompTableHeaderCell>Ranking</CompTableHeaderCell>
-              <CompTableHeaderCell>Placement Salary</CompTableHeaderCell>
               <CompTableHeaderCell>Website</CompTableHeaderCell>
               <CompTableHeaderCell />
             </CompTableHeaderRow>
@@ -1005,8 +1001,8 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
                 key={row.id}
                 style={{
                   gridTemplateColumns:
-                    '200px 140px 120px minmax(200px, 1fr) 160px 130px 140px 160px 40px',
-                  minWidth: '1290px',
+                    '200px 140px 120px minmax(200px, 1fr) 130px minmax(220px, 1fr) 40px',
+                  minWidth: '1090px',
                 }}
               >
                 <CompParamCell style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
@@ -1016,10 +1012,8 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
                 <CompResponseCell style={{ borderLeft: 'none' }}>{row.location}</CompResponseCell>
                 <CompResponseCell style={{ borderLeft: 'none' }}>{row.type}</CompResponseCell>
                 <CompResponseCell style={{ borderLeft: 'none' }}>{row.course}</CompResponseCell>
-                <CompResponseCell style={{ borderLeft: 'none' }}>{row.entranceExam}</CompResponseCell>
                 <CompResponseCell style={{ borderLeft: 'none' }}>{row.ranking}</CompResponseCell>
-                <CompResponseCell style={{ borderLeft: 'none' }}>{row.placementSalary}</CompResponseCell>
-                <CompResponseCell style={{ borderLeft: 'none' }}>{row.website}</CompResponseCell>
+                <CompResponseCell style={{ borderLeft: 'none', overflowWrap: 'anywhere' }}>{row.website}</CompResponseCell>
                 <RowActionsCell>
                   <Tooltip content="Delete Row">
                     <RowDeleteButton

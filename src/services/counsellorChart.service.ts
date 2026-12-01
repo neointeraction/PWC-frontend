@@ -982,11 +982,20 @@ export const mapChartToFormData = (
     };
   };
 
+  // Display order is EIM > HRS > ACI > AAI — HRS sits right after EIM on the
+  // counsellor's Reliability step.
   const reliabilityIndicators: ReliabilityCardData[] = [
     {
       ...reliabilityDef('RVS', 'EIM', 'Engagement Integrity Measure', 'How consistent were your personality answers?'),
       valueStatus: report ? `${report.reliability.rvs.score}% ${report.reliability.rvs.level}` : 'Not yet assessed',
       explanationText: report?.reliability.rvs.meaning ?? 'Assessment not yet submitted.',
+    },
+    {
+      ...reliabilityDef('ORI', 'HRS', 'Holistic Reliability Score', 'Was the completion pace psychologically normal?'),
+      valueStatus: report
+        ? `${report.reliability.ori.completionMinutes} min · ${report.reliability.ori.level}`
+        : 'Not yet assessed',
+      explanationText: report?.reliability.ori.meaning ?? 'Assessment not yet submitted.',
     },
     {
       ...reliabilityDef('ARI', 'ACI', 'Aptitude Test Coherence Index', 'How logically did aptitude answers progress?'),
@@ -1005,13 +1014,6 @@ export const mapChartToFormData = (
         ? `${(100 - report.reliability.aci.dkPercent).toFixed(0)}% ${report.reliability.aci.level}`
         : 'Not yet assessed',
       explanationText: report?.reliability.aci.meaning ?? 'Assessment not yet submitted.',
-    },
-    {
-      ...reliabilityDef('ORI', 'HRS', 'Holistic Reliability Score', 'Was the completion pace psychologically normal?'),
-      valueStatus: report
-        ? `${report.reliability.ori.completionMinutes} min · ${report.reliability.ori.level}`
-        : 'Not yet assessed',
-      explanationText: report?.reliability.ori.meaning ?? 'Assessment not yet submitted.',
     },
   ];
 

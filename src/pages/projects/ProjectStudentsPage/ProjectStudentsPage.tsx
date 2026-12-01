@@ -58,6 +58,7 @@ export const PROJECT_STAGES_OPTIONS = [
   { value: 'Pre-Counselling — Parent', label: 'Pre-Counselling — Parent' },
   { value: 'Assessment Completed', label: 'Assessment Completed' },
   { value: 'Session Booked', label: 'Session Booked' },
+  { value: 'Session Cancelled', label: 'Session Cancelled' },
   { value: 'Session 1 Completed', label: 'Session 1 Completed' },
   { value: 'Counsellor Feedback Report', label: 'Counsellor Feedback Report' },
   { value: 'Session 2 Completed', label: 'Session 2 Completed' },

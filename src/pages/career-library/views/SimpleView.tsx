@@ -29,7 +29,17 @@ export interface SimpleViewProps {
   selectedRole?: Career | null;
   onSelectRole?: (role: Career) => void;
   onEditRole?: (role: Career) => void;
+  // Breadcrumb click: Simple View always shows a full cluster > industry > domain > role
+  // selection, so there is no "level above" to show here — the parent switches to Card
+  // View at the clicked level, the same place Card View's own breadcrumb lands.
+  onNavigateToLevel?: (target: SimpleViewNavTarget) => void;
 }
+
+export type SimpleViewNavTarget =
+  | { level: 'clusters' }
+  | { level: 'industries'; cluster: CareerCluster }
+  | { level: 'domains'; cluster: CareerCluster; industry: CareerIndustry }
+  | { level: 'roles'; cluster: CareerCluster; industry: CareerIndustry; domain: CareerDomain };
 
 export const SimpleView: React.FC<SimpleViewProps> = ({
   clusters,
@@ -39,6 +49,7 @@ export const SimpleView: React.FC<SimpleViewProps> = ({
   selectedRole,
   onSelectRole,
   onEditRole,
+  onNavigateToLevel,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -167,11 +178,34 @@ export const SimpleView: React.FC<SimpleViewProps> = ({
     setSearchQuery('');
   };
 
+  const nav = (target: SimpleViewNavTarget) =>
+    onNavigateToLevel ? () => onNavigateToLevel(target) : undefined;
   const breadcrumbSteps: BreadcrumbStep[] = [
-    { label: 'Home' },
-    ...(activeCluster ? [{ label: activeCluster.name }] : []),
-    ...(activeIndustry ? [{ label: activeIndustry.name }] : []),
-    ...(activeDomain ? [{ label: activeDomain.name }] : []),
+    { label: 'Home', onClick: nav({ level: 'clusters' }) },
+    ...(activeCluster
+      ? [{ label: activeCluster.name, onClick: nav({ level: 'industries', cluster: activeCluster }) }]
+      : []),
+    ...(activeCluster && activeIndustry
+      ? [
+          {
+            label: activeIndustry.name,
+            onClick: nav({ level: 'domains', cluster: activeCluster, industry: activeIndustry }),
+          },
+        ]
+      : []),
+    ...(activeCluster && activeIndustry && activeDomain
+      ? [
+          {
+            label: activeDomain.name,
+            onClick: nav({
+              level: 'roles',
+              cluster: activeCluster,
+              industry: activeIndustry,
+              domain: activeDomain,
+            }),
+          },
+        ]
+      : []),
     ...(activeRole ? [{ label: activeRole.jobRole }] : []),
   ];
 

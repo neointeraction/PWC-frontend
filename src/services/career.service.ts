@@ -499,9 +499,10 @@ const mapLinkedRecords = (data: {
   linkedCourses: (data.linkedCourses || []).map(c => ({
     id: c.id,
     label: courseOptionLabel(c),
-    // CourseSubform has no level field, so it's left off the record here too.
+    level: c.level === 'PG' ? 'PG' : 'UG',
     record: {
       name: c.name,
+      level: c.level === 'PG' ? 'PG' : 'UG',
       fullForm: c.fullForm ?? undefined,
       stream12thRequirements: c.stream12thRequirements ?? undefined,
       relevantEntranceExams: c.relevantEntranceExams ?? undefined,

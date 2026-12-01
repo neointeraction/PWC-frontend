@@ -25,9 +25,9 @@ interface CareerCompassSectionProps {
 const INSIGHT_GROUPS = [{ prefix: 'D', title: 'Where we see You Thriving' }] as const;
 
 // Same column set as the counsellor chart's "Career Compass (Target Roles & Compensation)"
-// table (Step3SectionC) — Fit Score shows only the grading level (no raw percentage) for
+// table (Step3SectionC), without Top Employers — Fit Score shows only the grading level (no raw percentage) for
 // this student-facing view.
-const CAREER_COMPASS_GRID_COLUMNS = '150px 150px 180px 200px 1fr 180px 120px 120px 130px 1fr';
+const CAREER_COMPASS_GRID_COLUMNS = '150px 150px 180px 200px 1fr 120px 120px 130px 1fr';
 
 export const CareerCompassSection: React.FC<CareerCompassSectionProps> = ({ cards, notes = {} }) => {
   return (
@@ -43,13 +43,12 @@ export const CareerCompassSection: React.FC<CareerCompassSectionProps> = ({ card
       </SectionHeaderGroup>
 
       <TraitMapTableContainer>
-        <TraitMapHeaderRow style={{ gridTemplateColumns: CAREER_COMPASS_GRID_COLUMNS, minWidth: '1440px' }}>
+        <TraitMapHeaderRow style={{ gridTemplateColumns: CAREER_COMPASS_GRID_COLUMNS, minWidth: '1260px' }}>
           <TraitCell>Cluster</TraitCell>
           <TraitCell>Industry</TraitCell>
           <TraitCell>Domain</TraitCell>
           <TraitCell>Target Role</TraitCell>
           <TraitCell>Why It Fits</TraitCell>
-          <TraitCell>Top Employers</TraitCell>
           <TraitCell>Salary (India)</TraitCell>
           <TraitCell>Salary (Abroad)</TraitCell>
           <TraitCell>Confidence Level</TraitCell>
@@ -57,13 +56,12 @@ export const CareerCompassSection: React.FC<CareerCompassSectionProps> = ({ card
         </TraitMapHeaderRow>
 
         {cards.map(card => (
-          <TraitMapDataRow key={card.id} style={{ gridTemplateColumns: CAREER_COMPASS_GRID_COLUMNS, minWidth: '1440px' }}>
+          <TraitMapDataRow key={card.id} style={{ gridTemplateColumns: CAREER_COMPASS_GRID_COLUMNS, minWidth: '1260px' }}>
             <TraitCell style={{ fontWeight: 800, color: '#4F46E5' }}>{card.cluster}</TraitCell>
             <TraitCell>{orCompilingData(card.industry)}</TraitCell>
             <TraitCell>{orCompilingData(card.domain)}</TraitCell>
             <TraitCell style={{ fontWeight: 700 }}>{orCompilingData(card.role)}</TraitCell>
             <TraitCell>{card.whyItFits}</TraitCell>
-            <TraitCell>{orCompilingData(card.topEmployers)}</TraitCell>
             <TraitCell style={{ fontWeight: 700 }}>{orCompilingData(card.salaryIndia)}</TraitCell>
             <TraitCell style={{ fontWeight: 700 }}>{orCompilingData(card.salaryAbroad)}</TraitCell>
             <TraitCell style={{ fontWeight: 700 }}>

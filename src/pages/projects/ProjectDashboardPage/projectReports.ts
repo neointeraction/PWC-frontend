@@ -6,7 +6,7 @@ import { counsellorChartService, mapChartToFormData } from '@/services/counsello
 import { formsService } from '@/services/forms.service';
 import { toTitleCase } from '@/utils';
 import { downloadXlsx, formatAnswerValue, XlsxHeaderColumn } from '@/utils/exportXlsx';
-import { AssessmentLayer, EnrichedTraitScore } from '@/types/counsellorChart.types';
+import { AssessmentLayer, EnrichedTraitScore, TraitKey } from '@/types/counsellorChart.types';
 import { ComparisonSubGroup } from '@/mocks/studentFormChart.mock';
 
 // The org runs a single cohort today — same constant used by the student-facing form
@@ -18,6 +18,30 @@ const LAYER_LABEL: Record<AssessmentLayer, string> = {
   BIG_FIVE: 'BIG Five',
   APTITUDE: 'Aptitude',
   COGNITIVE: 'Cognitive & Decision',
+};
+
+// The export's "Trait Name" column uses the Traits & Weightages workbook's "Trait" names
+// (Realistic, Numerical Reasoning, …), not the student-friendly names the API returns as
+// `traitName` (Applied Thinker, Computational Thinking, …) that the on-screen chart shows.
+const TRAIT_EXPORT_NAME: Record<TraitKey, string> = {
+  REALISTIC: 'Realistic',
+  INVESTIGATIVE: 'Investigative',
+  ARTISTIC: 'Artistic',
+  SOCIAL: 'Social',
+  ENTERPRISING: 'Enterprising',
+  CONVENTIONAL: 'Conventional',
+  OPENNESS: 'Openness',
+  CONSCIENTIOUSNESS: 'Conscientiousness',
+  EXTRAVERSION: 'Extraversion',
+  AGREEABLENESS: 'Agreeableness',
+  EMOTIONAL_STABILITY: 'Emotional Stability',
+  NUMERICAL: 'Numerical Reasoning',
+  VERBAL: 'Verbal Reasoning',
+  LOGICAL: 'Logical Reasoning',
+  SPATIAL: 'Spatial Reasoning',
+  LEARNING_VELOCITY: 'Learning Velocity',
+  UNCERTAINTY_TOLERANCE: 'Uncertainty Tolerance',
+  AUTONOMY_PREFERENCE: 'Autonomy Preference',
 };
 
 const blank = (v: string | number | null | undefined): string | number => v ?? '—';
@@ -58,6 +82,18 @@ export const buildCounselorChartReport = async (
     columns.push({ group: null, header: `Trait No ${n} - %` });
     columns.push({ group: null, header: `Trait No ${n} - Grade` });
   }
+  columns.push(
+    { group: 'Career Style', header: 'Career Style - Code' },
+    { group: null, header: 'Career Style - Rank Traits (1 → 2 → 3)' },
+    { group: null, header: 'Career Style - Dominant Career Style' },
+    { group: 'Personality Signature', header: 'Personality Signature - Code' },
+    { group: null, header: 'Personality Signature - Rank Traits (1 → 2)' },
+    { group: null, header: 'Personality Signature - Dominant Personality Style' },
+    { group: 'Thinking Mode', header: 'Thinking Mode - Layer' },
+    { group: null, header: 'Thinking Mode - Trait' },
+    { group: null, header: 'Thinking Mode - %' },
+    { group: null, header: 'Thinking Mode - Grade' }
+  );
   for (let r = 1; r <= 3; r += 1) {
     columns.push({ group: r === 1 ? 'Stream Fit' : null, header: `Rank ${r} - Main Stream` });
     columns.push({ group: null, header: `Rank ${r} - Sub-Stream` });
@@ -110,7 +146,7 @@ export const buildCounselorChartReport = async (
 
   const toTraitRow = (s: EnrichedTraitScore): (string | number)[] => [
     LAYER_LABEL[s.layer],
-    s.traitName,
+    TRAIT_EXPORT_NAME[s.trait] ?? s.traitName,
     s.score,
     s.level,
   ];
@@ -161,6 +197,33 @@ export const buildCounselorChartReport = async (
       const t = traits[n];
       row.push(...(t ? toTraitRow(t) : ['—', '—', '—', '—']));
     }
+
+    // Same Career Style / Personal Signature / Thinking Mode lenses the on-screen chart
+    // shows (Step2SectionB summary strip), read from the mapped form data so the export
+    // can't drift from it. Rank traits use the workbook "Trait" names, like the columns above.
+    const traitNameByTitle = new Map(
+      (Object.keys(TRAIT_EXPORT_NAME) as TraitKey[]).map(k => [toTitleCase(k), TRAIT_EXPORT_NAME[k]])
+    );
+    const rankTraits = (traits: { name: string; percentage: string }[]) =>
+      traits.length
+        ? traits.map(t => `${traitNameByTitle.get(t.name) ?? t.name} (${t.percentage}%)`).join(' → ')
+        : '—';
+    const strip = report ? formData?.sectionB.summaryStrip : undefined;
+    const thinkingTrait = report
+      ? report.cognitive.scores.find(s => s.trait === report.cognitive.ranking[0])
+      : undefined;
+    row.push(
+      blank(strip?.careerStyle.code || undefined),
+      strip ? rankTraits(strip.careerStyle.traits) : '—',
+      blank(strip?.careerStyle.style || undefined),
+      blank(strip?.personalSignature.code || undefined),
+      strip ? rankTraits(strip.personalSignature.traits) : '—',
+      blank(strip?.personalSignature.style || undefined),
+      thinkingTrait ? LAYER_LABEL[thinkingTrait.layer] : '—',
+      thinkingTrait ? TRAIT_EXPORT_NAME[thinkingTrait.trait] ?? thinkingTrait.traitName : '—',
+      blank(thinkingTrait?.score),
+      blank(thinkingTrait?.level)
+    );
 
     const streamFit = report?.streamFit.top3 ?? [];
     for (let r = 0; r < 3; r += 1) {

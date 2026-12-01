@@ -760,6 +760,7 @@ const CourseSubform: React.FC<{
   const { abbr: initAbbr, name: initName } = splitAbbrName(initRecord);
   const [abbr, setAbbr] = useState(initAbbr);
   const [name, setName] = useState(initName);
+  const [level, setLevel] = useState<'UG' | 'PG'>(initRecord?.level ?? 'UG');
   const [req12th, setReq12th] = useState(initRecord?.stream12thRequirements ?? '');
   const [exams, setExams] = useState(initRecord?.relevantEntranceExams ?? '');
   const [programs, setPrograms] = useState(initRecord?.programmesOffered ?? '');
@@ -781,6 +782,7 @@ const CourseSubform: React.FC<{
     const label = `${abbr.trim() ? `${abbr.trim()} — ` : ''}${name.trim() || abbr.trim()}`;
     const record: CareerEntryCourseInput = {
       name: canonicalName,
+      level,
       fullForm: abbr.trim() ? opt(name) : undefined,
       stream12thRequirements: opt(req12th),
       relevantEntranceExams: opt(exams),
@@ -792,7 +794,7 @@ const CourseSubform: React.FC<{
       updateMutation.mutate(record, {
         onSuccess: () => {
           toast.success('Course Updated', `"${label}" was updated.`);
-          save({ ...initial!, label, record });
+          save({ ...initial!, label, level, record });
         },
       });
       return;
@@ -801,6 +803,7 @@ const CourseSubform: React.FC<{
       key: initial?.key ?? `new-course-${Date.now()}`,
       isNew: true,
       label,
+      level,
       checked: initial?.checked ?? true,
       newRecord: record,
     });
@@ -812,6 +815,7 @@ const CourseSubform: React.FC<{
       <S.FormGrid $columns={2}>
         <Input label="Course Abbreviation" placeholder="e.g. B.Des" value={abbr} onChange={e => setAbbr(e.target.value)} />
         <Input label="Course Name *" placeholder="e.g. Bachelor of Design" value={name} onChange={e => setName(e.target.value)} />
+        <Select label="Level" value={level} onChange={e => setLevel(e.target.value as 'UG' | 'PG')} options={LEVEL_OPTIONS} />
       </S.FormGrid>
       <Input label="12th Stream Requirement" placeholder="e.g. Any stream, min 50%" value={req12th} onChange={e => setReq12th(e.target.value)} />
       <Input label="Relevant Entrance Exams" placeholder="e.g. NID DAT, UCEED" value={exams} onChange={e => setExams(e.target.value)} />

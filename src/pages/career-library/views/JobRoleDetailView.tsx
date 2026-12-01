@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import styled from 'styled-components';
 import { Career, EntranceExam, CourseDetail, InstitutionDetail } from '@/types';
 import { Card } from '@/components/Card';
-import { Tooltip } from '@/components/Tooltip';
 import {
   RiFileTextLine,
   RiGraduationCapLine,
@@ -141,6 +140,16 @@ const MetricValue = styled.span<{ $variant?: string }>`
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+`;
+
+// Top Recruiters lists many company names: wrap them instead of truncating to one line,
+// and scroll past ~4 lines so a very long list doesn't stretch the whole metrics row.
+const RecruitersValue = styled(MetricValue)`
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  max-height: 5.2em;
+  overflow-y: auto;
 `;
 
 const RationaleBox = styled.div`
@@ -314,9 +323,7 @@ export const JobRoleDetailView: React.FC<JobRoleDetailViewProps> = ({
               <RiBuilding4Line size={18} color="#64748B" />
               <MetricLabel $variant="grey">Top Recruiters</MetricLabel>
             </MetricCardHeader>
-            <Tooltip content={topRecruitersStr}>
-              <MetricValue $variant="grey">{topRecruitersStr}</MetricValue>
-            </Tooltip>
+            <RecruitersValue $variant="grey">{topRecruitersStr}</RecruitersValue>
           </MetricCard>
         </MetricsGrid>
 

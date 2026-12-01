@@ -41,7 +41,6 @@ export const PrintCareerCompassPage: React.FC<PrintCareerCompassPageProps> = ({
             <th>Domain</th>
             <th>Target Role</th>
             <th>Why It Fits</th>
-            <th>Top Employers</th>
             <th>Salary (India)</th>
             <th>Salary (Abroad)</th>
             <th>Confidence Level</th>
@@ -56,7 +55,6 @@ export const PrintCareerCompassPage: React.FC<PrintCareerCompassPageProps> = ({
               <td>{orCompilingData(card.domain)}</td>
               <td>{orCompilingData(card.role)}</td>
               <td>{card.whyItFits}</td>
-              <td>{orCompilingData(card.topEmployers)}</td>
               <td>{orCompilingData(card.salaryIndia)}</td>
               <td>{orCompilingData(card.salaryAbroad)}</td>
               <td>{getCareerFitGrading(card.fitScore ?? undefined)?.level || '—'}</td>

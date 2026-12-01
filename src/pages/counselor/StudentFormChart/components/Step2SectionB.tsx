@@ -80,12 +80,12 @@ const dnaRowsDef = [
   {
     code: 'thinkingModeReveals',
     placeholder:
-      'If either is flagged "No Strong RIASEC Preference Emerging" or "Highly Undifferentiated Profile", treat the Career Style output as a starting point for exploration, not a settled preference, and plan a qualitative follow-up conversation.',
+      'If RIASEC is flagged "No Clear Traits Emerging, Consider Retest" or "Balanced and Undifferentiated Profile", treat the Career Style output as a starting point for exploration, not a settled preference, and plan a qualitative follow-up conversation.',
   },
   {
     code: 'aptitudeProfileReveals',
     placeholder:
-      'If the Big Five profile triggered either flag: "Stress Vulnerability - Flag for Counsellor Attention" or "Balanced Personality Profile, Low Differentiation", then the first warrants a gentle, non-clinical check-in during the session; the second means the Personal Signature label should be held loosely',
+      'If the Big Five profile triggered either flag: "No Clear Traits Emerging, Consider Retest" or "Balanced and Undifferentiated Profile", then the first warrants a gentle, non-clinical check-in during the session; the second means the Personal Signature label should be held loosely',
   },
 ];
 

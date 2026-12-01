@@ -389,6 +389,10 @@ export const ParentPreCounsellingFormPage: React.FC = () => {
   // };
 
   const [isCompletionModalOpen, setIsCompletionModalOpen] = useState<boolean>(false);
+  // Set once this visit's submission succeeds: the form is locked after the first submit, so
+  // the page swaps to the submitted confirmation instead of leaving the editable form behind
+  // the thank-you modal (window.close() is usually blocked — see attemptCloseTab).
+  const [hasSubmitted, setHasSubmitted] = useState<boolean>(false);
   // Browsers only let script close a tab that script itself opened (window.open) — since
   // parents reach this page via a link (WhatsApp/email/typed URL), window.close() silently
   // no-ops here. There's no way to detect that in advance, so try it and, if we're still
@@ -418,6 +422,7 @@ export const ParentPreCounsellingFormPage: React.FC = () => {
       }),
     onSuccess: () => {
       setSubmitErrorMessage(null);
+      setHasSubmitted(true);
       setIsCompletionModalOpen(true);
     },
     onError: (err: unknown) => {
@@ -508,9 +513,28 @@ export const ParentPreCounsellingFormPage: React.FC = () => {
     );
   }
 
-  // The parent already finalized this form on a previous visit — don't let them resubmit,
-  // just confirm it's done.
-  if (existingSubmission?.submittedAt) {
+  // Completion Modal — shown after the submission API call succeeds. Parents have no
+  // login/portal to return to, so Close attempts to close the tab; if the browser blocks
+  // it (it wasn't opened via script), the message/button below switch to telling the
+  // parent to close it manually instead of the button silently doing nothing.
+  const completionModal = (
+    <SuccessModal
+      isOpen={isCompletionModalOpen}
+      onClose={tabCloseBlocked ? () => setIsCompletionModalOpen(false) : attemptCloseTab}
+      title="Thank you for completing your Pre-Counselling Form!"
+      message={
+        tabCloseBlocked
+          ? 'Your responses have been submitted and will only be seen by the career counsellor. You can now close this tab — just tap the X on the tab or swipe it away.'
+          : 'Your responses have been submitted and will only be seen by the career counsellor. You may now close this tab.'
+      }
+      confirmText={tabCloseBlocked ? 'Got it' : 'Close'}
+      onConfirm={tabCloseBlocked ? () => setIsCompletionModalOpen(false) : attemptCloseTab}
+    />
+  );
+
+  // Submitted — on a previous visit, or just now. Editing is locked after the first
+  // submission, so show only the confirmation, never the form again.
+  if (existingSubmission?.submittedAt || hasSubmitted) {
     return (
       <FormPageContainer ref={topRef}>
         <HeroHeaderCard>
@@ -519,13 +543,15 @@ export const ParentPreCounsellingFormPage: React.FC = () => {
               <StatementListItem>
                 <RiCheckLine size={20} style={{ color: '#047857' }} />
                 <span>
-                  You have already submitted this Pre-Counselling Form. Your responses have been recorded and
-                  will only be seen by the career counsellor.
+                  {hasSubmitted ? 'You have submitted' : 'You have already submitted'} this Pre-Counselling
+                  Form. Your responses have been recorded and will only be seen by the career counsellor.
+                  You can now close this tab.
                 </span>
               </StatementListItem>
             </StatementList>
           </StatementParagraphCard>
         </HeroHeaderCard>
+        {completionModal}
       </FormPageContainer>
     );
   }
@@ -867,22 +893,6 @@ export const ParentPreCounsellingFormPage: React.FC = () => {
         </WizardContainer>
       )}
 
-      {/* Completion Modal — shown after the submission API call succeeds. Parents have no
-          login/portal to return to, so Close attempts to close the tab; if the browser blocks
-          it (it wasn't opened via script), the message/button below switch to telling the
-          parent to close it manually instead of the button silently doing nothing. */}
-      <SuccessModal
-        isOpen={isCompletionModalOpen}
-        onClose={attemptCloseTab}
-        title="Thank you for completing your Pre-Counselling Form!"
-        message={
-          tabCloseBlocked
-            ? 'Your responses have been submitted and will only be seen by the career counsellor. You can now close this tab — just tap the X on the tab or swipe it away.'
-            : 'Your responses have been submitted and will only be seen by the career counsellor. You may now close this tab.'
-        }
-        confirmText={tabCloseBlocked ? 'Got it' : 'Close'}
-        onConfirm={tabCloseBlocked ? () => setIsCompletionModalOpen(false) : attemptCloseTab}
-      />
     </FormPageContainer>
   );
 };

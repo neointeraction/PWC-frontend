@@ -102,6 +102,8 @@ const mapReport = (
     ...api.traitMap.aptitude.scores,
   ].map((s, i) => toTraitRow(s, i + 1));
 
+  // Display order is EIM > HRS > ACI > AAI, matching the counsellor chart's Reliability
+  // step (counsellorChart.service.ts).
   const reliability: ReliabilityMetric[] = [
     {
       code: 'EIM',
@@ -109,6 +111,13 @@ const mapReport = (
       score: `${api.reliability.rvs.score}%`,
       status: api.reliability.rvs.level,
       guidance: api.reliability.rvs.meaning,
+    },
+    {
+      code: 'HRS',
+      name: 'Holistic Reliability Score',
+      score: `${api.reliability.ori.completionMinutes} min`,
+      status: api.reliability.ori.level,
+      guidance: api.reliability.ori.meaning,
     },
     {
       code: 'ACI',
@@ -127,13 +136,6 @@ const mapReport = (
       score: `${(100 - api.reliability.aci.dkPercent).toFixed(0)}%`,
       status: api.reliability.aci.level,
       guidance: api.reliability.aci.meaning,
-    },
-    {
-      code: 'HRS',
-      name: 'Holistic Reliability Score',
-      score: `${api.reliability.ori.completionMinutes} min`,
-      status: api.reliability.ori.level,
-      guidance: api.reliability.ori.meaning,
     },
   ];
 

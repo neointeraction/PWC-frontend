@@ -887,11 +887,19 @@ export const projectService = {
     await apiClient.post(`/students/${studentId}/discontinue`, {});
   },
 
+  // Follow-up "Completed" — POST /students/{id}/follow-up (admin). The 🚩 flag is computed
+  // server-side from the clock, so it only clears once the backend records the follow-up
+  // (it stays off for 2 days, then re-flags if the student is still stuck).
+  markFollowUpCompleted: async (studentId: string): Promise<void> => {
+    await apiClient.post(`/students/${studentId}/follow-up`, {});
+  },
+
   // ---- Schedule writes (admin oversight of a project's sessions) ----
 
   // Admin manual booking — POST /sessions. This is the documented escape hatch outside
-  // the student-driven blind booking flow: it bypasses the slot inventory, so the slot
-  // itself stays OPEN and the session is surfaced as its own schedule row.
+  // the student-driven blind booking flow. If the counsellor has a slot at that time the
+  // backend claims it (BOOKED + linked), so the booking fills that slot's row; a time
+  // with no slot is surfaced as its own schedule row.
   assignStudentToSlot: async (input: {
     studentId: string;
     counsellorId: string;

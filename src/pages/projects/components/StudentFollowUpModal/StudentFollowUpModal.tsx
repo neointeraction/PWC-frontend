@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import {
   RiWhatsappLine,
   RiMailLine,
@@ -13,7 +14,8 @@ import { Button } from '@/components/Button';
 import { Tooltip, ConfirmDialog } from '@/components';
 import { ProjectStudentDetail, FollowUpRecord } from '@/types/project.types';
 import { useToast } from '@/hooks';
-import { formatDate } from '@/utils';
+import { formatDate, getApiErrorMessage } from '@/utils';
+import { projectService } from '@/services/project.service';
 import {
   ModalBodyContainer,
   ContactCardsGrid,
@@ -67,6 +69,11 @@ export const STAGE_PREDEFINED_MESSAGES: Record<string, { subject: string; messag
     subject: 'Reminder: Upcoming Counselling Session',
     message:
       'Hello {STUDENT_NAME}, this is a gentle reminder for your scheduled career counselling session. Please ensure you join on time.',
+  },
+  'Session Cancelled': {
+    subject: 'Action Required: Rebook your Counselling Session',
+    message:
+      'Hello {STUDENT_NAME}, your counselling session was cancelled. Please log in and select a new convenient time slot with your counsellor.',
   },
   'Session 1 Completed': {
     subject: 'Next Step: Book Session 2 / Action Plan Review',
@@ -139,6 +146,13 @@ export const StudentFollowUpModal: React.FC<StudentFollowUpModalProps> = ({
     }
   }, [student, currentStage]);
 
+  // The 🚩 flag is computed by the backend, so "Completed" must record the follow-up there
+  // (POST /students/{id}/follow-up) — only changing it locally re-flagged on the next fetch.
+  // Declared above the early return below so hook order stays stable.
+  const followUpMutation = useMutation({
+    mutationFn: (studentId: string) => projectService.markFollowUpCompleted(studentId),
+  });
+
   if (!student) return null;
 
   const studentPhone = student.mobile || '';
@@ -165,6 +179,16 @@ export const StudentFollowUpModal: React.FC<StudentFollowUpModalProps> = ({
   };
 
   const handleMarkCompleted = () => {
+    if (!student) return;
+    followUpMutation.mutate(student.id, {
+      onSuccess: () => logFollowUpCompleted(),
+      onError: err =>
+        toast.error('Follow-up Not Saved', getApiErrorMessage(err, 'Could not mark the follow-up as completed.')),
+    });
+  };
+
+  const logFollowUpCompleted = () => {
+    if (!student) return;
     const todayStr = new Date().toISOString().slice(0, 10);
     const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -247,6 +271,8 @@ export const StudentFollowUpModal: React.FC<StudentFollowUpModalProps> = ({
               variant="primary"
               size="sm"
               onClick={handleMarkCompleted}
+              isLoading={followUpMutation.isPending}
+              disabled={followUpMutation.isPending}
               leftIcon={<RiCheckLine size={16} />}
             >
               Completed

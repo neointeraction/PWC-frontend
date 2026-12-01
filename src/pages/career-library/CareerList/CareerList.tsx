@@ -19,7 +19,7 @@ import { IndustriesView } from '../views/IndustriesView';
 import { DomainsView } from '../views/DomainsView';
 import { JobRolesView } from '../views/JobRolesView';
 import { JobRoleDetailView } from '../views/JobRoleDetailView';
-import { SimpleView } from '../views/SimpleView';
+import { SimpleView, type SimpleViewNavTarget } from '../views/SimpleView';
 import { RiLayoutGridLine, RiListCheck2, RiAddLine, RiArrowGoBackLine } from 'react-icons/ri';
 
 type TaxonomyModalState = {
@@ -455,6 +455,16 @@ export const CareerListPage: React.FC = () => {
 
   // Keep the same job role when switching to Card View: rebuild the drill-down path
   // from the shared selected role and jump straight to its detail.
+  // Simple View breadcrumb → Card View at that level (mirrors getBreadcrumbs' onClicks).
+  const navigateFromSimpleView = (target: SimpleViewNavTarget) => {
+    setSelectedCluster(target.level === 'clusters' ? null : target.cluster);
+    setSelectedIndustry(target.level === 'domains' || target.level === 'roles' ? target.industry : null);
+    setSelectedDomain(target.level === 'roles' ? target.domain : null);
+    setSelectedRole(null);
+    setLevel(target.level);
+    setViewMode('card');
+  };
+
   const switchToCard = () => {
     if (selectedRole) {
       const cluster =
@@ -519,6 +529,7 @@ export const CareerListPage: React.FC = () => {
           domains={allDomains}
           selectedRole={selectedRole}
           onSelectRole={setSelectedRole}
+          onNavigateToLevel={navigateFromSimpleView}
           onEditRole={canWrite ? role => setRoleModal({ mode: 'edit', entity: role }) : undefined}
           roles={allRoles}
         />
