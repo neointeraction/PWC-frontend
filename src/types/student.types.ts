@@ -31,6 +31,8 @@ export interface CurrentStudent {
   father: { name: string; occupation?: string; employer?: string; whatsapp?: string };
   mother: { name?: string; occupation?: string; employer?: string };
   academicYear?: string;
+  stream?: string;
+  subStream?: string;
   workflowStatus: StudentWorkflowStatus;
   project: { id: string; name: string };
   division: { name?: string; className?: string };

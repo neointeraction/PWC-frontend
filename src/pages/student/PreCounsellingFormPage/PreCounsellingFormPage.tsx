@@ -97,7 +97,7 @@ export const PreCounsellingFormPage: React.FC = () => {
   });
 
   // Load any existing draft/submission so the form prefills what was saved before.
-  const { data: existingSubmission } = useQuery({
+  const { data: existingSubmission, isFetched: isSubmissionFetched } = useQuery({
     queryKey: ['form-submission', 'PRE_COUNSELLING_STUDENT', me?.id, cohort],
     queryFn: () => formsService.getSubmission('PRE_COUNSELLING_STUDENT', me!.id, cohort!),
     enabled: !!me?.id && !!cohort,
@@ -151,6 +151,31 @@ export const PreCounsellingFormPage: React.FC = () => {
       ...Object.fromEntries(existingSubmission.answers.map(a => [a.fieldKey, a.answer])),
     }));
   }, [existingSubmission]);
+
+  // Class 11/12: the stream picked on the profile form pre-fills the "Stream" row of the
+  // academic-record table (Subject column). Applied once, after saved answers have loaded,
+  // and never over something the student already typed.
+  const hasPrefilledStreamRef = useRef(false);
+  useEffect(() => {
+    if (hasPrefilledStreamRef.current) return;
+    if (!me?.stream || !template || !isSubmissionFetched) return;
+    hasPrefilledStreamRef.current = true;
+    const hasStreamRow = template.questions.some(
+      q =>
+        q.fieldKey === 'academic_record_table' &&
+        (q.options as { rows?: { key: string }[] } | null)?.rows?.some(r => r.key === 'stream')
+    );
+    if (!hasStreamRow) return;
+    const label = me.stream;
+    setAnswers(prev => {
+      const matrix = (prev.academic_record_table ?? {}) as Record<string, Record<string, unknown>>;
+      if (matrix.stream?.subject) return prev;
+      return {
+        ...prev,
+        academic_record_table: { ...matrix, stream: { ...matrix.stream, subject: label } },
+      };
+    });
+  }, [me, template, isSubmissionFetched]);
 
   // Resume where the student left off: once their saved answers and the section layout
   // are both available, land on the first section that still has a required question

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -17,6 +17,13 @@ import {
 } from 'react-icons/ri';
 import { Input } from '@/components/Input';
 import { Button } from '@/components/Button';
+import { Select } from '@/components/Select';
+import {
+  ACADEMIC_STREAMS,
+  SUB_STREAMS_BY_STREAM,
+  requiresStream,
+  AcademicStream,
+} from '@/constants/academicStreams';
 import { Tooltip } from '@/components/Tooltip';
 import { SuccessModal } from '@/components/SuccessModal';
 import { ROUTES } from '@/constants';
@@ -66,6 +73,10 @@ const studentProfileSchema = z.object({
     .min(1, "Father's email is required to send the Pre-Counselling form")
     .email('Enter a valid email address'),
 
+  // ACADEMIC STREAM (Class 11/12 only)
+  stream: z.string().optional(),
+  subStream: z.string().optional(),
+
   // MOTHER'S DETAILS
   motherFullName: z.string().optional(),
   motherOccupation: z.string().optional(),
@@ -82,8 +93,12 @@ export const StudentProfileFormPage: React.FC = () => {
 
   const {
     register,
+    control,
+    watch,
+    setValue,
     handleSubmit,
     reset,
+    setError,
     formState: { errors },
   } = useForm<StudentProfileFormData>({
     resolver: zodResolver(studentProfileSchema),
@@ -105,8 +120,13 @@ export const StudentProfileFormPage: React.FC = () => {
       motherFullName: '',
       motherOccupation: '',
       motherEmployer: '',
+      stream: '',
+      subStream: '',
     },
   });
+
+  const needsStream = requiresStream(me?.division?.className, me?.cohort?.code);
+  const selectedStream = watch('stream') as AcademicStream | '';
 
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
 
@@ -129,6 +149,8 @@ export const StudentProfileFormPage: React.FC = () => {
       motherFullName: me.mother?.name || '',
       motherOccupation: me.mother?.occupation || '',
       motherEmployer: me.mother?.employer || '',
+      stream: me.stream || '',
+      subStream: me.subStream || '',
     });
   }, [me, reset]);
 
@@ -191,10 +213,21 @@ export const StudentProfileFormPage: React.FC = () => {
       motherName: data.motherFullName?.trim() || undefined,
       motherOccupation: data.motherOccupation?.trim() || undefined,
       motherEmployer: data.motherEmployer?.trim() || undefined,
+      ...(needsStream ? { stream: data.stream, subStream: data.subStream } : {}),
     };
   };
 
   const onSubmit = (data: StudentProfileFormData) => {
+    if (needsStream) {
+      if (!data.stream) {
+        setError('stream', { message: 'Please select your stream' });
+        return;
+      }
+      if (!data.subStream) {
+        setError('subStream', { message: 'Please select your sub-stream' });
+        return;
+      }
+    }
     if (!me?.id) {
       // No student record resolved yet — fall back so the page still completes.
       localStorage.setItem('pwc_student_profile_completed', 'true');
@@ -423,6 +456,57 @@ export const StudentProfileFormPage: React.FC = () => {
               </FormRow>
             </SectionBody>
           </SectionBlock>
+
+          {/* ACADEMIC STREAM — Class 11/12 only */}
+          {needsStream && (
+            <SectionBlock>
+              <SectionHeader>
+                <SectionHeaderIcon>
+                  <RiBriefcaseLine size={18} />
+                </SectionHeaderIcon>
+                <span>YOUR ACADEMIC STREAM</span>
+              </SectionHeader>
+              <SectionBody>
+                <FormRow>
+                  <Controller
+                    name="stream"
+                    control={control}
+                    render={({ field }) => (
+                      <Select
+                        label="Stream *"
+                        placeholder="Select your stream"
+                        options={ACADEMIC_STREAMS.map(v => ({ value: v, label: v }))}
+                        value={field.value || ''}
+                        error={errors.stream?.message}
+                        onChange={e => {
+                          field.onChange(e.target.value);
+                          setValue('subStream', '');
+                        }}
+                      />
+                    )}
+                  />
+                  <Controller
+                    name="subStream"
+                    control={control}
+                    render={({ field }) => (
+                      <Select
+                        key={selectedStream || 'none'}
+                        label="Sub-Stream *"
+                        placeholder={selectedStream ? 'Select your sub-stream' : 'Select a stream first'}
+                        disabled={!selectedStream}
+                        options={(selectedStream ? SUB_STREAMS_BY_STREAM[selectedStream] ?? [] : []).map(
+                          v => ({ value: v, label: v })
+                        )}
+                        value={field.value || ''}
+                        error={errors.subStream?.message}
+                        onChange={e => field.onChange(e.target.value)}
+                      />
+                    )}
+                  />
+                </FormRow>
+              </SectionBody>
+            </SectionBlock>
+          )}
 
           {/* Card Footer Actions */}
           <FormFooterActions>

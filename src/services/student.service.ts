@@ -21,6 +21,10 @@ interface ApiCurrentStudent {
   motherOccupation?: string | null;
   motherEmployer?: string | null;
   academicYear?: string | null;
+  stream?: string | null; // stable code (e.g. SCIENCE); the form works in labels
+  subStream?: string | null;
+  streamLabel?: string | null;
+  subStreamLabel?: string | null;
   workflowStatus: StudentWorkflowStatus;
   user: { id: string; email: string; firstName: string; lastName: string; isActive: boolean };
   project: { id: string; name: string };
@@ -72,6 +76,9 @@ export interface StudentSelfUpdate {
   motherName?: string;
   motherOccupation?: string;
   motherEmployer?: string;
+  // Class 11/12 only — selects the assessment question set.
+  stream?: string;
+  subStream?: string;
 }
 
 export interface StudentFormsStatus {
@@ -110,6 +117,10 @@ const mapCurrentStudent = (s: ApiCurrentStudent): CurrentStudent => ({
     employer: s.motherEmployer || undefined,
   },
   academicYear: s.academicYear || undefined,
+  // The API stores codes and returns the display labels alongside; the profile form's
+  // selects are keyed by label, so prefer those (falling back to the raw value).
+  stream: s.streamLabel || s.stream || undefined,
+  subStream: s.subStreamLabel || s.subStream || undefined,
   workflowStatus: s.workflowStatus,
   project: s.project,
   division: {
