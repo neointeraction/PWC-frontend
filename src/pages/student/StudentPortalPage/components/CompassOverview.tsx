@@ -30,20 +30,25 @@ import {
 } from 'react-icons/ri';
 import { ROUTES } from '@/constants';
 import { getMockStudentIkigaiReportData } from '@/mocks/studentIkigaiReport.mock';
-import { useCareerPortfolioStore } from '@/store/careerPortfolio.store';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { portfolioService, WishList, Portfolio } from '@/services/portfolio.service';
+import { reportsService, SummaryCareerCard } from '@/services/reports.service';
+import { useCurrentStudent, useToast } from '@/hooks';
+import { getApiErrorMessage } from '@/utils';
 import { PORTFOLIO_CATEGORIES } from '@/pages/student/CareerPortfolioPage/portfolioConfig';
 
 // UI mockup — kREATE Compass summary shown on the student dashboard once the report is
 // complete. Pulls from the report mock; Wish List + portfolio counts live in a local store.
 
-const CAREER_ICONS: Record<string, React.ReactNode> = {
-  'cc-1': <RiCodeSSlashLine size={26} />,
-  'cc-2': <RiRobot2Line size={26} />,
-  'cc-3': <RiLineChartLine size={26} />,
-  'cc-4': <RiShieldKeyholeLine size={26} />,
-  'cc-5': <RiFlaskLine size={26} />,
-  'cc-6': <RiCpuLine size={26} />,
-};
+// Icons are decorative and assigned by the card's position in the top-6 list.
+const CAREER_ICON_LIST: React.ReactNode[] = [
+  <RiCodeSSlashLine size={26} />,
+  <RiRobot2Line size={26} />,
+  <RiLineChartLine size={26} />,
+  <RiShieldKeyholeLine size={26} />,
+  <RiFlaskLine size={26} />,
+  <RiCpuLine size={26} />,
+];
 
 const WHO_AM_I = [
   {
@@ -501,14 +506,64 @@ const PHASES = [
 export const CompassOverview: React.FC = () => {
   const navigate = useNavigate();
   const report = useMemo(() => getMockStudentIkigaiReportData(), []);
-  const { items, wishList, setWish } = useCareerPortfolioStore();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { data: me } = useCurrentStudent();
+
+  // /summary (not /assessment) — fetching the full report as a student closes their case.
+  const { data: summary } = useQuery({
+    queryKey: ['student-report-summary', me?.id],
+    queryFn: () => reportsService.getStudentSummary(me!.id),
+    enabled: !!me?.id,
+    staleTime: 60_000,
+  });
+  const careerCompass: SummaryCareerCard[] = summary?.topCareers ?? [];
+  // Career Style + Personal Signature come from the report; Thinking Mode has no summary
+  // field yet, so it (and the placeholder copy while loading) stays as defined in WHO_AM_I.
+  const dcs = summary?.championProfile?.dominantCareerStyle;
+  const dps = summary?.championProfile?.dominantPersonalityStyle;
+  const whoAmI = WHO_AM_I.map(t =>
+    t.label === 'Career Style' && dcs
+      ? { ...t, title: dcs.style, text: dcs.description }
+      : t.label === 'Personal Signature' && dps
+        ? { ...t, title: dps.style, text: dps.description }
+        : t
+  );
+  const iconFor = (cardKey: string) =>
+    CAREER_ICON_LIST[careerCompass.findIndex(c => c.cardKey === cardKey)];
+
+  const { data: portfolio } = useQuery({
+    queryKey: ['student-portfolio'],
+    queryFn: portfolioService.get,
+  });
+  const items = portfolio?.items ?? [];
+  const wishList: WishList = portfolio?.wishList ?? ['', ''];
+  const wishMutation = useMutation({
+    mutationFn: portfolioService.setWishList,
+    onMutate: async next => {
+      await queryClient.cancelQueries({ queryKey: ['student-portfolio'] });
+      const prev = queryClient.getQueryData<Portfolio>(['student-portfolio']);
+      if (prev) queryClient.setQueryData<Portfolio>(['student-portfolio'], { ...prev, wishList: next });
+      return { prev };
+    },
+    onError: (err, _next, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['student-portfolio'], ctx.prev);
+      toast.error('Could not update wish list', getApiErrorMessage(err));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['student-portfolio'] }),
+  });
+  const setWish = (slot: 0 | 1, cardKey: string) => {
+    const next: WishList = [...wishList] as WishList;
+    next[slot] = cardKey;
+    wishMutation.mutate(next);
+  };
   const [phase, setPhase] = useState<(typeof PHASES)[number]['key']>('nowPhase');
 
-  const directions = report.careerCompass.slice(0, 2);
-  const wishOptions = report.careerCompass.slice(2);
+  const directions = careerCompass.slice(0, 2);
+  const wishOptions = careerCompass.slice(2);
   const roadmap = report.roadmap[phase];
 
-  const renderCareerMeta = (c: (typeof report.careerCompass)[number]) => (
+  const renderCareerMeta = (c: SummaryCareerCard) => (
     <MetaList>
       <dt>Cluster:</dt>
       <dd>{c.cluster}</dd>
@@ -532,7 +587,7 @@ export const CompassOverview: React.FC = () => {
           <BlockTitle>
             <RiUser3Line size={22} /> Who am I?
           </BlockTitle>
-          {WHO_AM_I.map(t => (
+          {whoAmI.map(t => (
             <TraitRow key={t.label}>
               <TraitIcon>{t.icon}</TraitIcon>
               <TraitLabel>
@@ -551,13 +606,13 @@ export const CompassOverview: React.FC = () => {
           </BlockTitle>
           <CardPair>
             {directions.map((c, i) => (
-              <CareerCard key={c.id}>
+              <CareerCard key={c.cardKey}>
                 <CardTopRow>
                   <Tag>Direction 0{i + 1}</Tag>
                   <Tag $tone="green">Fit: High</Tag>
                 </CardTopRow>
                 <CareerHead>
-                  <CareerIcon>{CAREER_ICONS[c.id]}</CareerIcon>
+                  <CareerIcon>{iconFor(c.cardKey)}</CareerIcon>
                   <CareerRole>{c.role}</CareerRole>
                 </CareerHead>
                 {renderCareerMeta(c)}
@@ -573,7 +628,7 @@ export const CompassOverview: React.FC = () => {
           </BlockTitleRow>
           <CardPair>
             {([0, 1] as const).map(slot => {
-              const selected = report.careerCompass.find(c => c.id === wishList[slot]);
+              const selected = careerCompass.find(c => c.cardKey === wishList[slot]);
               const taken = wishList[slot === 0 ? 1 : 0];
               if (!selected) {
                 return (
@@ -589,9 +644,9 @@ export const CompassOverview: React.FC = () => {
                     >
                       <option value="">Select a career…</option>
                       {wishOptions
-                        .filter(o => o.id !== taken)
+                        .filter(o => o.cardKey !== taken)
                         .map(o => (
-                          <option key={o.id} value={o.id}>
+                          <option key={o.cardKey} value={o.cardKey}>
                             {o.role}
                           </option>
                         ))}
@@ -612,7 +667,7 @@ export const CompassOverview: React.FC = () => {
                     </SmallIconBtn>
                   </CardTopRow>
                   <CareerHead>
-                    <CareerIcon>{CAREER_ICONS[selected.id]}</CareerIcon>
+                    <CareerIcon>{iconFor(selected.cardKey)}</CareerIcon>
                     <CareerRole>{selected.role}</CareerRole>
                   </CareerHead>
                   {renderCareerMeta(selected)}

@@ -9,6 +9,7 @@ import {
   StreamFitResult,
   GraduationFitResult,
   CareerFitResult,
+  DomainFit,
   AriResult,
   AciResult,
   OriResult,
@@ -219,7 +220,56 @@ const mapReport = (
   };
 };
 
+// Compact career card used on the student dashboard (from GET /reports/students/{id}/summary).
+export interface SummaryCareerCard {
+  cardKey: string;
+  role: string;
+  cluster: string;
+  industry: string;
+  domain: string;
+}
+
+interface ApiStudentSummary {
+  available: boolean;
+  finalized: boolean;
+  accepted: boolean;
+  championProfile: {
+    dominantCareerStyle: DominantCareerStyle;
+    dominantPersonalityStyle: DominantPersonalityStyle;
+  } | null;
+  topCareers: DomainFit[];
+}
+
+export interface StudentSummary {
+  available: boolean;
+  finalized: boolean;
+  accepted: boolean;
+  championProfile: ApiStudentSummary['championProfile'];
+  topCareers: SummaryCareerCard[];
+}
+
 export const reportsService = {
+  // GET /reports/students/{studentId}/summary — safe for the dashboard: unlike a student's
+  // fetch of /assessment it never closes the case. 200 with available:false before scoring.
+  getStudentSummary: async (studentId: string): Promise<StudentSummary> => {
+    const { data } = await apiClient.get<ApiStudentSummary>(`/reports/students/${studentId}/summary`);
+    return {
+      available: data.available,
+      finalized: data.finalized,
+      accepted: data.accepted,
+      championProfile: data.championProfile ?? null,
+      topCareers: (data.topCareers ?? [])
+        .filter(d => d.cardKey && d.representativeCareer)
+        .map(d => ({
+          cardKey: d.cardKey!,
+          role: d.representativeCareer!.jobRole,
+          cluster: d.cluster,
+          industry: d.industry,
+          domain: d.domain,
+        })),
+    };
+  },
+
   // GET /reports/students/{studentId}/assessment
   getStudentAssessmentReport: async (
     studentId: string,

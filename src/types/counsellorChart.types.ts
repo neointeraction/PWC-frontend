@@ -111,6 +111,8 @@ export interface RepresentativeCareer {
 }
 
 export interface DomainFit {
+  /** `industry|domain|jobRole`, lower-cased — stable id used by the portfolio wish list. */
+  cardKey?: string;
   cluster: string;
   industry: string;
   domain: string;

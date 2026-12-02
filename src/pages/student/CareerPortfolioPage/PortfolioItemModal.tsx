@@ -4,7 +4,7 @@ import { RiCloseLine, RiSave3Line } from 'react-icons/ri';
 import { Modal } from '@/components/Modal';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
-import { PortfolioItem } from '@/store/careerPortfolio.store';
+import { PortfolioItem } from '@/services/portfolio.service';
 import { CategoryConfig } from './portfolioConfig';
 
 const Body = styled.div`

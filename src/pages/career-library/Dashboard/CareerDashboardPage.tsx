@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import {
   RiSearchLine,
@@ -18,7 +19,8 @@ import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useAuthStore } from '@/store';
-import { useCareerNewsStore } from '@/store/careerNews.store';
+import { careerNewsService } from '@/services/careerNews.service';
+import { getApiErrorMessage } from '@/utils';
 import { CareerNewsItem } from '@/mocks/careerNews.mock';
 import { useToast } from '@/hooks';
 import { getLinkHost, getLinkKind, LINK_META } from './newsLink';
@@ -79,8 +81,29 @@ const formatDate = (d: string) => dayjs(d).format('DD MMMM YYYY');
 export const CareerDashboardPage: React.FC = () => {
   const { role } = useAuthStore();
   const canManage = role === 'super_admin';
-  const { news, addNews, removeNews } = useCareerNewsStore();
   const toast = useToast();
+  const queryClient = useQueryClient();
+  const { data: news = [] } = useQuery({
+    queryKey: ['career-news'],
+    queryFn: careerNewsService.list,
+  });
+  const addNews = useMutation({
+    mutationFn: careerNewsService.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['career-news'] });
+      setIsAddOpen(false);
+      toast.success('News Published', 'The update is now live on the Career Library dashboard.');
+    },
+    onError: err => toast.error('Could not publish news', getApiErrorMessage(err)),
+  });
+  const removeNews = useMutation({
+    mutationFn: careerNewsService.remove,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['career-news'] });
+      toast.info('News Removed', 'The update was removed from the dashboard.');
+    },
+    onError: err => toast.error('Could not remove news', getApiErrorMessage(err)),
+  });
 
   const [search, setSearch] = useState('');
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -283,23 +306,15 @@ export const CareerDashboardPage: React.FC = () => {
       <AddNewsModal
         isOpen={isAddOpen}
         onClose={() => setIsAddOpen(false)}
-        onSave={item => {
-          addNews(item);
-          setIsAddOpen(false);
-          toast.success(
-            'News Published',
-            'The update is now live on the Career Library dashboard.'
-          );
-        }}
+        onSave={item => addNews.mutate(item)}
       />
 
       <ConfirmDialog
         isOpen={Boolean(deleting)}
         onClose={() => setDeleting(null)}
         onConfirm={() => {
-          if (deleting) removeNews(deleting.id);
+          if (deleting) removeNews.mutate(deleting.id);
           setDeleting(null);
-          toast.info('News Removed', 'The update was removed from the dashboard.');
         }}
         title="Delete news?"
         description={`"${deleting?.heading}" will be removed from the dashboard.`}

@@ -15,11 +15,13 @@ import { EmptyState } from '@/components/EmptyState';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ROUTES } from '@/constants';
 import { useToast } from '@/hooks';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  useCareerPortfolioStore,
+  portfolioService,
   PortfolioCategory,
   PortfolioItem,
-} from '@/store/careerPortfolio.store';
+} from '@/services/portfolio.service';
+import { getApiErrorMessage } from '@/utils';
 import { PORTFOLIO_CATEGORIES, getCategory } from './portfolioConfig';
 import { PortfolioItemModal } from './PortfolioItemModal';
 
@@ -272,7 +274,41 @@ export const CareerPortfolioPage: React.FC = () => {
   const active: PortfolioCategory = isCategory(tabParam) ? tabParam : 'projects';
   const category = getCategory(active);
 
-  const { items, addItem, updateItem, removeItem } = useCareerPortfolioStore();
+  const queryClient = useQueryClient();
+  const { data: portfolio } = useQuery({
+    queryKey: ['student-portfolio'],
+    queryFn: portfolioService.get,
+  });
+  const items = portfolio?.items ?? [];
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['student-portfolio'] });
+  const onError = (err: unknown) => toast.error('Something went wrong', getApiErrorMessage(err));
+  const addItem = useMutation({
+    mutationFn: portfolioService.addItem,
+    onSuccess: () => {
+      refresh();
+      setIsModalOpen(false);
+      toast.success('Added', `${category.singular} added to your portfolio.`);
+    },
+    onError,
+  });
+  const updateItem = useMutation({
+    mutationFn: ({ id, ...patch }: { id: string } & Parameters<typeof portfolioService.updateItem>[1]) =>
+      portfolioService.updateItem(id, patch),
+    onSuccess: () => {
+      refresh();
+      setIsModalOpen(false);
+      toast.success('Saved', `${category.singular} updated.`);
+    },
+    onError,
+  });
+  const removeItem = useMutation({
+    mutationFn: portfolioService.removeItem,
+    onSuccess: () => {
+      refresh();
+      toast.info('Removed', `${category.singular} removed from your portfolio.`);
+    },
+    onError,
+  });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<PortfolioItem | null>(null);
   const [deleting, setDeleting] = useState<PortfolioItem | null>(null);
@@ -396,14 +432,8 @@ export const CareerPortfolioPage: React.FC = () => {
         editing={editing}
         onClose={() => setIsModalOpen(false)}
         onSave={draft => {
-          if (editing) {
-            updateItem({ ...editing, ...draft });
-            toast.success('Saved', `${category.singular} updated.`);
-          } else {
-            addItem({ ...draft, category: active });
-            toast.success('Added', `${category.singular} added to your portfolio.`);
-          }
-          setIsModalOpen(false);
+          if (editing) updateItem.mutate({ id: editing.id, ...draft });
+          else addItem.mutate({ ...draft, category: active });
         }}
       />
 
@@ -411,9 +441,8 @@ export const CareerPortfolioPage: React.FC = () => {
         isOpen={Boolean(deleting)}
         onClose={() => setDeleting(null)}
         onConfirm={() => {
-          if (deleting) removeItem(deleting.id);
+          if (deleting) removeItem.mutate(deleting.id);
           setDeleting(null);
-          toast.info('Removed', `${category.singular} removed from your portfolio.`);
         }}
         title={`Delete ${category.singular.toLowerCase()}?`}
         description={`"${deleting?.title}" will be removed from your portfolio.`}

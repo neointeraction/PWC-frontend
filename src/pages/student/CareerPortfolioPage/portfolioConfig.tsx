@@ -7,7 +7,7 @@ import {
   RiTeamLine,
   RiMedalLine,
 } from 'react-icons/ri';
-import { PortfolioCategory } from '@/store/careerPortfolio.store';
+import { PortfolioCategory } from '@/services/portfolio.service';
 
 export interface CategoryConfig {
   id: PortfolioCategory;

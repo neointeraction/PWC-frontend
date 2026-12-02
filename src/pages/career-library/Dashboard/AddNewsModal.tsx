@@ -144,6 +144,15 @@ export const AddNewsModal: React.FC<AddNewsModalProps> = ({ isOpen, onClose, onS
 
   // Read uploaded images as data URLs so they persist with the mock store.
   const handleImageSelect = (file: File) => {
+    // Backend stores the image inline (no file storage yet): PNG/JPEG/WebP/GIF, ~2MB max.
+    if (!/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) {
+      setErrors(prev => ({ ...prev, imageUrl: 'Use a PNG, JPG, WEBP or GIF image.' }));
+      return;
+    }
+    if (file.size > 1.5 * 1024 * 1024) {
+      setErrors(prev => ({ ...prev, imageUrl: 'Image is too large — resize it to under 1.5 MB.' }));
+      return;
+    }
     setImageFile(file);
     const reader = new FileReader();
     reader.onload = () => set('imageUrl', String(reader.result || ''));

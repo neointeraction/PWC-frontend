@@ -13,9 +13,11 @@ import { Modal } from '@/components/Modal';
 import { Button } from '@/components/Button';
 import { useAuthStore } from '@/store';
 import { useToast } from '@/hooks';
+import { askUsService } from '@/services/askUs.service';
+import { getApiErrorMessage } from '@/utils';
 
 // UI mockup — "Ask Us" entry for students & counsellors. Questions are meant to land in the
-// Design Destiny inbox with the sender's login email as reply-to; nothing is sent yet.
+// Design Destiny inbox with the sender's login email as reply-to (POST /ask-us).
 
 const wobble = keyframes`
   0%, 100% { transform: rotate(-6deg) translateY(0); }
@@ -313,30 +315,45 @@ interface AskUsModalProps {
 }
 
 export const AskUsModal: React.FC<AskUsModalProps> = ({ isOpen, onClose }) => {
-  const email = useAuthStore(s => s.user?.email) || '';
+  const loginEmail = useAuthStore(s => s.user?.email) || '';
   const toast = useToast();
   const [question, setQuestion] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [isSent, setIsSent] = useState(false);
+  const [replyTo, setReplyTo] = useState('');
+  const email = replyTo || loginEmail;
 
   useEffect(() => {
     if (!isOpen) {
       setQuestion('');
       setIsSending(false);
       setIsSent(false);
+      setReplyTo('');
     }
   }, [isOpen]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!question.trim()) {
       toast.error('Question Required', 'Please type your career-related question.');
       return;
     }
     setIsSending(true);
-    setTimeout(() => {
-      setIsSending(false);
+    try {
+      const receipt = await askUsService.submit(question.trim());
+      setReplyTo(receipt.replyTo);
       setIsSent(true);
-    }, 700);
+    } catch (err) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      const message =
+        status === 429
+          ? 'You have reached the limit of 5 questions per hour. Please try again later.'
+          : status === 502
+            ? "We couldn't send your question right now. Please try again."
+            : getApiErrorMessage(err);
+      toast.error('Could not send your question', message);
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
