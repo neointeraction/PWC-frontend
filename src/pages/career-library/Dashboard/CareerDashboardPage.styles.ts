@@ -209,6 +209,7 @@ export const Toolbar = styled.div`
 /* ---------- Featured story ---------- */
 
 export const FeaturedCard = styled.article`
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   background: ${({ theme }) => theme.colors.surface};
@@ -224,6 +225,10 @@ export const FeaturedCard = styled.article`
 
   &:hover img {
     transform: scale(1.04);
+  }
+
+  &:hover [data-admin-actions] {
+    opacity: 1;
   }
 
   @media (max-width: 900px) {

@@ -251,6 +251,17 @@ export const CareerDashboardPage: React.FC = () => {
                 <FeaturedDescription>{featured.description}</FeaturedDescription>
                 {renderCta(featured)}
               </FeaturedBody>
+              {canManage && (
+                <AdminActions data-admin-actions>
+                  <IconButton
+                    type="button"
+                    aria-label="Delete news"
+                    onClick={() => setDeleting(featured)}
+                  >
+                    <RiDeleteBinLine size={16} />
+                  </IconButton>
+                </AdminActions>
+              )}
             </FeaturedCard>
           )}
 
