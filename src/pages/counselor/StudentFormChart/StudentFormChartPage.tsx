@@ -46,6 +46,7 @@ import {
   ReadOnlyStepContent,
 } from './StudentFormChartPage.styles';
 import { ReadOnlyContext } from './ReadOnlyContext';
+import { isClass1112 } from '@/utils/classBand';
 
 const STEP_LABELS = [
   { index: 0, label: 'Our Champion', shortLabel: 'Info' },
@@ -203,6 +204,9 @@ export const StudentFormChartPage: React.FC = () => {
     },
   });
 
+  // Class 11 / 12 students get the senior-secondary chart layout.
+  const isSenior = isClass1112(formData.studentInfo.className);
+
   const isLoading = isSessionLoading || isChartLoading;
   const isError = isSessionError || isChartError;
 
@@ -343,6 +347,7 @@ export const StudentFormChartPage: React.FC = () => {
 
           {activeStep === 1 && (
             <Step1SectionA
+              isSenior={isSenior}
               data={formData.sectionA}
               studentInfo={formData.studentInfo}
               onChangeNotes={(code, val) =>
@@ -360,6 +365,7 @@ export const StudentFormChartPage: React.FC = () => {
 
           {activeStep === 2 && (
             <Step2SectionB
+              isSenior={isSenior}
               data={formData.sectionB}
               onChangeNotesPre={(code, val) =>
                 setFormData(prev => ({
@@ -405,6 +411,7 @@ export const StudentFormChartPage: React.FC = () => {
 
           {activeStep === 3 && (
             <Step3SectionC
+              isSenior={isSenior}
               studentId={formData.studentId}
               data={formData.sectionC}
               onChangeNotesPre={(code, val) =>
@@ -496,6 +503,7 @@ export const StudentFormChartPage: React.FC = () => {
 
           {activeStep === 4 && (
             <Step4SectionD
+              isSenior={isSenior}
               data={formData.sectionD}
               onChangeIndicator={(code, updated) =>
                 setFormData(prev => ({
@@ -529,6 +537,7 @@ export const StudentFormChartPage: React.FC = () => {
 
           {activeStep === 5 && (
             <Step5SectionE
+              isSenior={isSenior}
               data={formData.sectionE}
               onChangeGrid={grid =>
                 setFormData(prev => ({
@@ -544,6 +553,7 @@ export const StudentFormChartPage: React.FC = () => {
 
           {activeStep === 6 && (
             <Step6SCRI
+              isSenior={isSenior}
               data={formData.sectionE}
               bandGuidance={scriBandGuidance}
               onChangeScriRating={(code, rating) =>
@@ -577,6 +587,7 @@ export const StudentFormChartPage: React.FC = () => {
 
           {activeStep === 7 && (
             <Step6SectionF
+              isSenior={isSenior}
               data={formData.sectionF}
               onChangeNotes={(code, val) =>
                 setFormData(prev => ({

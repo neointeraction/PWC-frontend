@@ -63,6 +63,7 @@ interface Step3SectionCProps {
   onChangeCollegesAndExamsTable: (colleges: CollegesAfterItem[], exams: EntranceExamItem[]) => void;
   onChangeCompassClusterTable: (table: CareerCompassClusterItem[]) => void;
   onChangeCompassTable: (table: CareerCompassItem[]) => void;
+  isSenior?: boolean;
 }
 
 const synthesisRowsPreDef = [
@@ -90,6 +91,73 @@ const synthesisRowsPreDef = [
     code: 'D5',
     placeholder:
       'Practical Constraints : Capture financial, relocation, and decision-ownership constraints (C3.2–C3.6) that must shape a realistic roadmap, plus any specific concern (C3.7–C3.8) to raise carefully with the family.',
+  },
+];
+
+// Class 11 / 12 notes. Career Direction notes (D1–D5 in the chart).
+const seniorSynthesisRowsPreDef = [
+  {
+    code: 'D1',
+    placeholder:
+      "Career goal alignment : Compare the student's stated career goal (C1.1) with the parent's preferred path (C1.1, parent column); note whether they fully match, partially match, or diverge.",
+  },
+  {
+    code: 'D2',
+    placeholder:
+      'Motivation driver : Compare the underlying reason for interest on both sides (C1.2) — passion, stability, prestige, or earning potential — and note whether student and parent are optimising for the same thing.',
+  },
+  {
+    code: 'D3',
+    placeholder:
+      "Influencer mapping : Note who is shaping the student's career thinking (C2.1) and how well the parent is perceived to understand the student's interests (C2.2); flag if an external influencer is dominating over self-driven interest.",
+  },
+  {
+    code: 'D4',
+    placeholder:
+      'Higher-ed openness & entrance readiness : Cross-check relocation / study-abroad openness (C3.1–C3.2) against the entrance exam preparation status (C4.1–C4.2) to set a realistic timeline in the Roadmap.',
+  },
+  {
+    code: 'D5',
+    placeholder:
+      'Parental constraints : Capture financial constraints, decision-ownership, and any specific concern the parent has raised (C5.1–C5.6) that must shape a realistic and sensitively-framed roadmap.',
+  },
+];
+
+// Class 11 / 12 stream-alignment notes (E1–E3 in the chart) and graduation notes
+// (F1–F3 in the chart). Both are stored under the existing E1–E6 note codes.
+const seniorStreamAlignmentRowsDef = [
+  {
+    code: 'E1',
+    placeholder:
+      "Student alignment : Compare this stream fit result against the student's own stated career goal (C1.1); note whether it confirms, refines, or challenges what the student already believes.",
+  },
+  {
+    code: 'E2',
+    placeholder:
+      "Parent alignment : Compare against the parent's preferred path and stated confidence in the stream (Section A1.2 / A2 parent column); flag framing needs if the score falls in Not Decisive or Misaligned.",
+  },
+  {
+    code: 'E3',
+    placeholder:
+      'Course correction plan : If misaligned, actively bridge the gap by exploring the right support system.',
+  },
+];
+
+const seniorGraduationRowsDef = [
+  {
+    code: 'E4',
+    placeholder:
+      'Fit score confirmation : Record the actual computed Career Fit Score (%) and Grading Level for each graduation degree option listed above.',
+  },
+  {
+    code: 'E5',
+    placeholder:
+      "Entrance exam timeline : Note which Key Exams need preparation to start immediately given the student's current class (Class 11 has more runway; Class 12 needs an active exam calendar now), and build this into the Roadmap.",
+  },
+  {
+    code: 'E6',
+    placeholder:
+      "Goal cross-check : Compare the student's stated career goal (C1.1) against the actual Career Compass output below; note whether this confirms the goal or opens a new direction worth discussing.",
   },
 ];
 
@@ -170,6 +238,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
   onChangeCollegesAndExamsTable,
   onChangeCompassClusterTable,
   onChangeCompassTable,
+  isSenior = false,
 }) => {
   const toast = useToast();
   const isReadOnly = useIsReadOnly();
@@ -630,7 +699,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
       }}
     >
       <SectionBlockTitle style={{ marginBottom: 0 }}>{title}</SectionBlockTitle>
-      {table && count < MAX_ROWS[table] && (
+      {table && count < maxRows[table] && (
         <ScreenOnly>
           <Button
             leftIcon={<RiAddLine size={18} />}
@@ -645,8 +714,17 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
   );
 
   const targetRoleRows = data.careerCompassTable;
-  const streamFitRows = data.streamFitTable.slice(0, MAX_ROWS.streamFit);
-  const graduationRows = data.graduationTable;
+  // Class 11 / 12: stream scoring is only for the student's existing stream (1 row).
+  const maxRows: Record<TableKey, number> = isSenior ? { ...MAX_ROWS, streamFit: 1 } : MAX_ROWS;
+  const streamFitRows = data.streamFitTable.slice(0, maxRows.streamFit);
+  const graduationRows = isSenior ? data.graduationTable.slice(0, maxRows.graduation) : data.graduationTable;
+  const streamGrid = isSenior
+    ? '110px 1.3fr 1.4fr 1.5fr 100px 3fr 40px'
+    : '110px 1.3fr 1.4fr 1.5fr 100px 3fr 3fr 40px';
+  const graduationGrid = isSenior
+    ? '120px 180px 180px 150px 1fr 1fr 100px 1fr 40px'
+    : '120px 180px 180px 150px 1fr 100px 1fr 40px';
+  const graduationMinWidth = isSenior ? '1320px' : '1140px';
   const collegesRows = data.collegesTable || [];
   const entranceExamRows = data.entranceExamsTable || [];
 
@@ -768,7 +846,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
 
       <SynthesisNotesPanel
         title="Counsellor Synthesis Notes"
-        rows={synthesisRowsPreDef}
+        rows={isSenior ? seniorSynthesisRowsPreDef : synthesisRowsPreDef}
         notes={data.synthesisNotesPre}
         onChangeNote={onChangeNotesPre}
       />
@@ -850,28 +928,30 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
       {/* Sub-Block 2: Assessment Result View */}
       <SectionBlock id="sec-c-stream-fit">
         <TableHeader
-          title="Assessment Result View — Stream Fit & Pathways"
+          title={isSenior ? 'Current Stream Alignment (10+2)' : 'Assessment Result View — Stream Fit & Pathways'}
           table="streamFit"
           count={streamFitRows.length}
         />
 
         {/* 1. Stream Fit Table */}
         <StreamFitTableContainer>
-          <StreamFitTableHeaderRow style={{ gridTemplateColumns: '110px 1.3fr 1.4fr 1.5fr 100px 3fr 3fr 40px' }}>
+          <StreamFitTableHeaderRow style={{ gridTemplateColumns: streamGrid }}>
             <StreamFitTableHeaderCell>Main Stream</StreamFitTableHeaderCell>
             <StreamFitTableHeaderCell>Sub-Streams</StreamFitTableHeaderCell>
             <StreamFitTableHeaderCell>Core Subjects Usually Offered</StreamFitTableHeaderCell>
             <StreamFitTableHeaderCell>Optional / Elective Subjects</StreamFitTableHeaderCell>
             <StreamFitTableHeaderCell>Fit Score</StreamFitTableHeaderCell>
             <StreamFitTableHeaderCell>Level Meaning</StreamFitTableHeaderCell>
-            <StreamFitTableHeaderCell>Student Friendly Explanation</StreamFitTableHeaderCell>
+            {!isSenior && (
+              <StreamFitTableHeaderCell>Student Friendly Explanation</StreamFitTableHeaderCell>
+            )}
             <StreamFitTableHeaderCell />
           </StreamFitTableHeaderRow>
 
           {streamFitRows.map(row => (
             <StreamFitDataRow
               key={row.id}
-              style={{ gridTemplateColumns: '110px 1.3fr 1.4fr 1.5fr 100px 3fr 3fr 40px' }}
+              style={{ gridTemplateColumns: streamGrid }}
             >
               <StreamFitCell $bold>
                 {row.mainStream}
@@ -897,7 +977,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
               <StreamFitCell $secondary>
                 {getStreamFitGrading(row.fitScore)?.explanation || '—'}
               </StreamFitCell>
-              <StreamFitCell $secondary>{row.explanation || '—'}</StreamFitCell>
+              {!isSenior && <StreamFitCell $secondary>{row.explanation || '—'}</StreamFitCell>}
               <RowActionsCell>
                 <Tooltip content="Delete Row">
                   <RowDeleteButton
@@ -918,8 +998,8 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
           <CompTableContainer style={{ overflowX: 'auto' }}>
             <CompTableHeaderRow
               style={{
-                gridTemplateColumns: '120px 180px 180px 150px 1fr 100px 1fr 40px',
-                minWidth: '1140px',
+                gridTemplateColumns: graduationGrid,
+                minWidth: graduationMinWidth,
               }}
             >
               <CompTableHeaderCell>Cluster</CompTableHeaderCell>
@@ -927,6 +1007,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
               <CompTableHeaderCell>Sub-Stream</CompTableHeaderCell>
               <CompTableHeaderCell>Specialization</CompTableHeaderCell>
               <CompTableHeaderCell>Reasoning</CompTableHeaderCell>
+              {isSenior && <CompTableHeaderCell>Key Exams</CompTableHeaderCell>}
               <CompTableHeaderCell>Fit Score</CompTableHeaderCell>
               <CompTableHeaderCell>Student-Friendly Explanation</CompTableHeaderCell>
               <CompTableHeaderCell />
@@ -936,8 +1017,8 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
               <CompDataRow
                 key={row.id}
                 style={{
-                  gridTemplateColumns: '120px 180px 180px 150px 1fr 100px 1fr 40px',
-                  minWidth: '1140px',
+                  gridTemplateColumns: graduationGrid,
+                  minWidth: graduationMinWidth,
                 }}
               >
                 <CompParamCell style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
@@ -948,6 +1029,9 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
                 <CompResponseCell style={{ borderLeft: 'none' }}>{row.subStream}</CompResponseCell>
                 <CompResponseCell style={{ borderLeft: 'none' }}>{row.specialization}</CompResponseCell>
                 <CompResponseCell style={{ borderLeft: 'none' }}>{row.reasoning}</CompResponseCell>
+                {isSenior && (
+                  <CompResponseCell style={{ borderLeft: 'none' }}>{row.keyExams || '—'}</CompResponseCell>
+                )}
                 <CompResponseCell style={{ borderLeft: 'none' }}>
                   {row.fitScore !== undefined ? (
                     <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
@@ -1082,13 +1166,31 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
           </CompTableContainer>
         </div>
 
-        {/* Synthesis Notes E1–E6 */}
-        <SynthesisNotesPanel
-          title="Counsellor Synthesis Notes"
-          rows={synthesisRowsEDef}
-          notes={data.synthesisNotesE}
-          onChangeNote={onChangeNotesE}
-        />
+        {/* Synthesis Notes E1–E6. Class 11 / 12 splits these into stream-alignment notes
+            (right under the stream table) and graduation notes. */}
+        {isSenior ? (
+          <>
+            <SynthesisNotesPanel
+              title="Counsellor Synthesis Notes — Current Stream Alignment"
+              rows={seniorStreamAlignmentRowsDef}
+              notes={data.synthesisNotesE}
+              onChangeNote={onChangeNotesE}
+            />
+            <SynthesisNotesPanel
+              title="Counsellor Synthesis Notes — Graduation"
+              rows={seniorGraduationRowsDef}
+              notes={data.synthesisNotesE}
+              onChangeNote={onChangeNotesE}
+            />
+          </>
+        ) : (
+          <SynthesisNotesPanel
+            title="Counsellor Synthesis Notes"
+            rows={synthesisRowsEDef}
+            notes={data.synthesisNotesE}
+            onChangeNote={onChangeNotesE}
+          />
+        )}
       </SectionBlock>
 
       <AddRowModal

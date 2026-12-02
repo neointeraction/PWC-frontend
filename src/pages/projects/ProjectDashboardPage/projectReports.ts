@@ -83,16 +83,9 @@ export const buildCounselorChartReport = async (
     columns.push({ group: null, header: `Trait No ${n} - Grade` });
   }
   columns.push(
-    { group: 'Career Style', header: 'Career Style - Code' },
-    { group: null, header: 'Career Style - Rank Traits (1 → 2 → 3)' },
-    { group: null, header: 'Career Style - Dominant Career Style' },
-    { group: 'Personality Signature', header: 'Personality Signature - Code' },
-    { group: null, header: 'Personality Signature - Rank Traits (1 → 2)' },
-    { group: null, header: 'Personality Signature - Dominant Personality Style' },
-    { group: 'Thinking Mode', header: 'Thinking Mode - Layer' },
-    { group: null, header: 'Thinking Mode - Trait' },
-    { group: null, header: 'Thinking Mode - %' },
-    { group: null, header: 'Thinking Mode - Grade' }
+    { group: 'Career Style', header: 'Dominant Career Style' },
+    { group: 'Personality Signature', header: 'Personality Style' },
+    { group: 'Thinking Mode', header: 'Trait Name' }
   );
   for (let r = 1; r <= 3; r += 1) {
     columns.push({ group: r === 1 ? 'Stream Fit' : null, header: `Rank ${r} - Main Stream` });
@@ -198,31 +191,14 @@ export const buildCounselorChartReport = async (
       row.push(...(t ? toTraitRow(t) : ['—', '—', '—', '—']));
     }
 
-    // Same Career Style / Personal Signature / Thinking Mode lenses the on-screen chart
-    // shows (Step2SectionB summary strip), read from the mapped form data so the export
-    // can't drift from it. Rank traits use the workbook "Trait" names, like the columns above.
-    const traitNameByTitle = new Map(
-      (Object.keys(TRAIT_EXPORT_NAME) as TraitKey[]).map(k => [toTitleCase(k), TRAIT_EXPORT_NAME[k]])
-    );
-    const rankTraits = (traits: { name: string; percentage: string }[]) =>
-      traits.length
-        ? traits.map(t => `${traitNameByTitle.get(t.name) ?? t.name} (${t.percentage}%)`).join(' → ')
-        : '—';
+    // Career Style / Personal Signature / Thinking Mode: one value each, exactly as the
+    // on-screen chart's summary strip (Step2SectionB) shows them — Dominant Career Style,
+    // Personality Style and the Thinking Mode Trait Name.
     const strip = report ? formData?.sectionB.summaryStrip : undefined;
-    const thinkingTrait = report
-      ? report.cognitive.scores.find(s => s.trait === report.cognitive.ranking[0])
-      : undefined;
     row.push(
-      blank(strip?.careerStyle.code || undefined),
-      strip ? rankTraits(strip.careerStyle.traits) : '—',
       blank(strip?.careerStyle.style || undefined),
-      blank(strip?.personalSignature.code || undefined),
-      strip ? rankTraits(strip.personalSignature.traits) : '—',
       blank(strip?.personalSignature.style || undefined),
-      thinkingTrait ? LAYER_LABEL[thinkingTrait.layer] : '—',
-      thinkingTrait ? TRAIT_EXPORT_NAME[thinkingTrait.trait] ?? thinkingTrait.traitName : '—',
-      blank(thinkingTrait?.score),
-      blank(thinkingTrait?.level)
+      blank(strip?.thinkingMode.traitName || undefined)
     );
 
     const streamFit = report?.streamFit.top3 ?? [];

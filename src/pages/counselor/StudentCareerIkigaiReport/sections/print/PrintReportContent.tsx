@@ -25,6 +25,14 @@ import { PrintEducationPathwaysPage } from './PrintEducationPathwaysPage';
 import { PrintCareerCompassPage } from './PrintCareerCompassPage';
 import { PrintKreateBlueprintPage } from './PrintKreateBlueprintPage';
 import { NoteEntry } from './PrintInsightsSection';
+import {
+  PrintSeniorStreamFitPage,
+  PrintSeniorGraduationPage,
+  PrintSeniorCareerCompassPage,
+  PrintSeniorBlueprintPage,
+} from './PrintSeniorPages';
+import { isClass1112 } from '@/utils/classBand';
+import type { SeniorRoadmap } from '@/mocks/studentFormChart.mock';
 
 interface PrintReportContentProps {
   reportData: StudentCareerIkigaiReportData;
@@ -112,6 +120,7 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
   onMeasured,
 }) => {
   const gradeClass = reportData.studentInfo.gradeClass;
+  const isSenior = isClass1112(gradeClass);
   const notesByPrefix = groupNotesByPrefix(getReportNotes(counsellorChart));
   const rootRef = useRef<HTMLDivElement>(null);
   // Physical page each section starts on (index-aligned with the sections below) — null
@@ -198,7 +207,7 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
         gradeClass={gradeClass}
       />
       <PrintCoverPage studentInfo={reportData.studentInfo} />
-      <PrintTocPage gradeClass={gradeClass} sectionStartPages={sectionStartPages} />
+      <PrintTocPage gradeClass={gradeClass} isSenior={isSenior} sectionStartPages={sectionStartPages} />
       <PrintAboutPage gradeClass={gradeClass} />
       <PrintChampionProfilePage
         studentInfo={reportData.studentInfo}
@@ -213,14 +222,42 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
         metrics={reportData.reliability}
         notesF={notesByPrefix.F}
       />
-      <PrintStreamFitPage gradeClass={gradeClass} data={reportData.streamFit} />
-      <PrintGraduationPathwaysPage gradeClass={gradeClass} data={reportData.graduation} />
+      {isSenior ? (
+        <PrintSeniorStreamFitPage gradeClass={gradeClass} data={reportData.streamFit} notesE={notesByPrefix.E} />
+      ) : (
+        <PrintStreamFitPage gradeClass={gradeClass} data={reportData.streamFit} />
+      )}
+      {isSenior ? (
+        <PrintSeniorGraduationPage gradeClass={gradeClass} data={reportData.graduation} />
+      ) : (
+        <PrintGraduationPathwaysPage gradeClass={gradeClass} data={reportData.graduation} />
+      )}
       <PrintEducationPathwaysPage
         gradeClass={gradeClass}
         colleges={counsellorChart?.counsellor.collegesTable}
         exams={counsellorChart?.counsellor.entranceExamsTable}
         notesE={notesByPrefix.E}
       />
+      {isSenior ? (
+        <>
+          <PrintSeniorCareerCompassPage
+            gradeClass={gradeClass}
+            cards={reportData.careerCompass}
+            notesD={notesByPrefix.D}
+          />
+          <PrintSeniorBlueprintPage
+            gradeClass={gradeClass}
+            senior={counsellorChart?.counsellor.roadmapGrid?.senior as SeniorRoadmap | undefined}
+            cards={reportData.careerCompass}
+            scri={counsellorChart?.counsellor.scri}
+            bandGuidance={scriBandGuidance}
+            alignmentRating={counsellorChart?.counsellor.alignmentRating}
+            notesG={notesByPrefix.G}
+            notesH={notesByPrefix.H}
+          />
+        </>
+      ) : (
+        <>
       <PrintCareerCompassPage
         gradeClass={gradeClass}
         cards={reportData.careerCompass}
@@ -234,6 +271,8 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
         alignmentRating={counsellorChart?.counsellor.alignmentRating}
         notesG={notesByPrefix.G}
       />
+        </>
+      )}
     </PrintRoot>
   );
 };

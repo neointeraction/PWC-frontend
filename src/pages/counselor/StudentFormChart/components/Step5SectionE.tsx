@@ -1,5 +1,12 @@
 import React from 'react';
-import { CounsellorFormChartData, RoadmapGridData } from '@/mocks/studentFormChart.mock';
+import {
+  CounsellorFormChartData,
+  RoadmapGridData,
+  SeniorRoadmap,
+  SeniorRoadmapPhaseKey,
+  SeniorRoadmapFieldKey,
+} from '@/mocks/studentFormChart.mock';
+import { useIsReadOnly } from '../ReadOnlyContext';
 import {
   StepHeaderCard,
   StepHeaderTitle,
@@ -17,7 +24,35 @@ import {
 interface Step5SectionEProps {
   data: CounsellorFormChartData['sectionE'];
   onChangeGrid: (grid: Partial<RoadmapGridData>) => void;
+  isSenior?: boolean;
 }
+
+// Class 11 / 12 roadmap: one 3-phase table per class, each with the same four rows.
+const SENIOR_PHASES: Record<'class11' | 'class12', { key: SeniorRoadmapPhaseKey; label: string }[]> = {
+  class11: [
+    { key: 'now', label: 'Right Now (0–3 Months)' },
+    { key: 'year', label: 'This Academic Year (3–12 Months, covering Class 11)' },
+    { key: 'after', label: 'After Class 11 (13–24 Months)' },
+  ],
+  class12: [
+    { key: 'now', label: 'Right Now (0–3 Months)' },
+    { key: 'year', label: 'This Academic Year (3–12 Months, covering Class 12)' },
+    { key: 'after', label: 'After Class 12' },
+  ],
+};
+
+const SENIOR_FIELDS: { key: SeniorRoadmapFieldKey; label: string }[] = [
+  { key: 'skills', label: 'Skills to Build' },
+  { key: 'activities', label: 'Activities / Exams' },
+  { key: 'exams', label: 'Entrance Exams to Watch' },
+  { key: 'nextStep', label: 'Immediate Next Step' },
+];
+
+const emptyPhase = () => ({ skills: '', activities: '', exams: '', nextStep: '' });
+const emptySeniorRoadmap = (): SeniorRoadmap => ({
+  class11: { now: emptyPhase(), year: emptyPhase(), after: emptyPhase() },
+  class12: { now: emptyPhase(), year: emptyPhase(), after: emptyPhase() },
+});
 
 
 // FormTextarea plus a print-only copy of its text, so long entries aren't clipped in the PDF.
@@ -31,8 +66,61 @@ const RoadmapTextarea: React.FC<React.TextareaHTMLAttributes<HTMLTextAreaElement
 export const Step5SectionE: React.FC<Step5SectionEProps> = ({
   data,
   onChangeGrid,
+  isSenior = false,
 }) => {
   const { roadmapGrid } = data;
+  const isReadOnly = useIsReadOnly();
+  const senior: SeniorRoadmap = roadmapGrid.senior ?? emptySeniorRoadmap();
+
+  const setSeniorField = (
+    cls: 'class11' | 'class12',
+    phase: SeniorRoadmapPhaseKey,
+    field: SeniorRoadmapFieldKey,
+    value: string
+  ) =>
+    onChangeGrid({
+      senior: { ...senior, [cls]: { ...senior[cls], [phase]: { ...senior[cls][phase], [field]: value } } },
+    });
+
+  if (isSenior) {
+    return (
+      <>
+        <StepHeaderCard>
+          <StepHeaderTitle>Roadmap</StepHeaderTitle>
+        </StepHeaderCard>
+
+        {(['class11', 'class12'] as const).map(cls => {
+          const filled = SENIOR_PHASES[cls].some(ph =>
+            SENIOR_FIELDS.some(f => senior[cls][ph.key][f.key].trim())
+          );
+          // Whichever class table is filled is the only one that reaches the final report.
+          if (isReadOnly && !filled) return null;
+          return (
+            <SectionBlock key={cls}>
+              <SectionBlockTitle>{cls === 'class11' ? 'Class 11' : 'Class 12'}</SectionBlockTitle>
+              <Roadmap3x3Grid>
+                {SENIOR_PHASES[cls].map(ph => (
+                  <RoadmapColumnHeader key={ph.key}>{ph.label}</RoadmapColumnHeader>
+                ))}
+                {SENIOR_FIELDS.map(f =>
+                  SENIOR_PHASES[cls].map(ph => (
+                    <RoadmapCell key={`${f.key}-${ph.key}`}>
+                      <RoadmapCellLabel>{f.label}</RoadmapCellLabel>
+                      <RoadmapTextarea
+                        value={senior[cls][ph.key][f.key]}
+                        onChange={e => setSeniorField(cls, ph.key, f.key, e.target.value)}
+                        placeholder={`Enter ${f.label.toLowerCase()}...`}
+                      />
+                    </RoadmapCell>
+                  ))
+                )}
+              </Roadmap3x3Grid>
+            </SectionBlock>
+          );
+        })}
+      </>
+    );
+  }
 
   return (
     <>

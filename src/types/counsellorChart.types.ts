@@ -176,6 +176,8 @@ export interface RvsResult {
   level: string;
   meaning: string;
   totalPenalty: number;
+  baseScore?: number; // average of per-pair scores (100 / 95 / 90)
+  contradictionDeduction?: number; // from the contradiction-count table
   contradictionCount: number;
   mildCount: number;
   strongCount: number;
@@ -241,6 +243,7 @@ export interface RoadmapGridJson {
   afterDegrees: string;
   afterCertifications: string;
   afterAbroad: string;
+  senior?: unknown;
 }
 
 export interface CareerDnaNarrativeJson {

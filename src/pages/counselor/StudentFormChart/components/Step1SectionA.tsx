@@ -28,7 +28,51 @@ interface Step1SectionAProps {
   data: CounsellorFormChartData['sectionA'];
   studentInfo: CounsellorFormChartData['studentInfo'];
   onChangeNotes: (code: string, value: string) => void;
+  // Class 11 / 12 layout: stream-based academic record + senior-secondary synthesis notes.
+  isSenior?: boolean;
 }
+
+// Class 11 / 12 Academic Record rows (Q1 table of the pre-counselling form).
+const SENIOR_ACADEMIC_ROWS = [
+  'Stream',
+  'First Language',
+  'Second Language',
+  'Subject 1',
+  'Subject 2',
+  'Subject 3',
+  'Subject 4',
+  'Subject 5',
+  'Subject 6',
+  'Subject 7',
+];
+
+const seniorSynthesisRowsDef = [
+  {
+    code: 'A1',
+    placeholder:
+      "Stream conviction : Compare how the current stream was chosen (A1.1) and the student's stated confidence in it (A1.2) against the parent's account of the process; note whether the choice was self-driven, jointly discussed, guided, or a default, and flag any confidence gap worth probing.",
+  },
+  {
+    code: 'A2',
+    placeholder:
+      'Subject / stream fit : Compare the favourite (A2.1–A2.3) and least enjoyed subjects (A2.4–A2.6) against the subjects actually mandated by the current stream; a student consistently enjoying subjects outside their own stream is an early misalignment signal to carry into the Stream Fit section.',
+  },
+  {
+    code: 'A3',
+    placeholder:
+      'Free-time / RIASEC cues : Read the primary non-academic activity (A3.1) for early trait signals (e.g. creative hobby -> Artistic, tech tinkering -> Realistic/Investigative, organising events -> Enterprising) and cross-check these against the assessed RIASEC scores later in this form.',
+  },
+  {
+    code: 'A4',
+    placeholder:
+      'Consistency & learning mode : Note whether interests have stayed consistent over time (A3.2) and how the preferred learning mode (A3.3) should shape the study-strategy guidance built into the Roadmap.',
+  },
+  {
+    code: 'A5',
+    placeholder:
+      'Divergence flag : Record any notable gap between student and parent responses in this section (e.g. parent unaware of a genuine subject struggle, or overestimating the student\'s confidence) to raise sensitively during the session.',
+  },
+];
 
 const synthesisRowsDef = [
   {
@@ -62,6 +106,7 @@ export const Step1SectionA: React.FC<Step1SectionAProps> = ({
   data,
   studentInfo,
   onChangeNotes,
+  isSenior = false,
 }) => {
   return (
     <>
@@ -74,6 +119,33 @@ export const Step1SectionA: React.FC<Step1SectionAProps> = ({
         </StepHeaderDescription>
       </StepHeaderCard>
 
+      {isSenior ? (
+        <SectionBlock>
+          <SectionBlockTitle>Academic Record (Class 11 &amp; 12)</SectionBlockTitle>
+          <CompTableContainer>
+            <CompTableHeaderRow style={{ gridTemplateColumns: '220px 1fr 1fr' }}>
+              <CompTableHeaderCell>Subject</CompTableHeaderCell>
+              <CompTableHeaderCell>Class 11</CompTableHeaderCell>
+              <CompTableHeaderCell>Class 12</CompTableHeaderCell>
+            </CompTableHeaderRow>
+
+            {SENIOR_ACADEMIC_ROWS.map((label, i) => {
+              const rec = studentInfo.academicRecords[i];
+              return (
+                <CompDataRow key={label} style={{ gridTemplateColumns: '220px 1fr 1fr' }}>
+                  <CompParamCell>{label}</CompParamCell>
+                  <CompResponseCell style={{ borderLeft: 'none' }}>
+                    <ReadOnlyField>{rec?.class11}</ReadOnlyField>
+                  </CompResponseCell>
+                  <CompResponseCell style={{ borderLeft: 'none' }}>
+                    <ReadOnlyField>{rec?.class12}</ReadOnlyField>
+                  </CompResponseCell>
+                </CompDataRow>
+              );
+            })}
+          </CompTableContainer>
+        </SectionBlock>
+      ) : (
       <SectionBlock>
         <SectionBlockTitle>Academic Record (Class 7, 8 &amp; 9)</SectionBlockTitle>
         <CompTableContainer>
@@ -113,6 +185,7 @@ export const Step1SectionA: React.FC<Step1SectionAProps> = ({
           ))}
         </CompTableContainer>
       </SectionBlock>
+      )}
 
       <SectionBlock>
         <ComparisonTable groups={data.comparisonGroups} />
@@ -120,7 +193,7 @@ export const Step1SectionA: React.FC<Step1SectionAProps> = ({
 
       <SynthesisNotesPanel
         title="Counsellor Synthesis Notes"
-        rows={synthesisRowsDef}
+        rows={isSenior ? seniorSynthesisRowsDef : synthesisRowsDef}
         notes={data.synthesisNotes}
         onChangeNote={onChangeNotes}
       />

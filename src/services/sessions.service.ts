@@ -319,4 +319,19 @@ export const sessionsService = {
     const { data } = await apiClient.get<ApiCounsellorSlot[]>('/sessions/slots', { params });
     return data.map(mapCounsellorSlot);
   },
+
+  // POST /sessions/slots — add availability for a counsellor on a project (admins for anyone;
+  // a counsellor for themself on a project they're assigned to). Rows that clash with an
+  // existing slot come back in `skipped` instead of failing the batch.
+  addSlots: async (input: {
+    projectId: string;
+    counsellorId: string;
+    slots: { date: string; startTime: string; endTime: string }[];
+  }): Promise<{ added: number; skipped: { date: string; startTime: string }[] }> => {
+    const { data } = await apiClient.post<{ added: number; skipped: { date: string; startTime: string }[] }>(
+      '/sessions/slots',
+      input
+    );
+    return data;
+  },
 };

@@ -165,6 +165,21 @@ export const counsellorChartService = {
 // Backend rating/enum answers come through as snake_case codes (e.g. "not_really") —
 // title-case them for display. Leave free-text strings (spaces, punctuation, digits
 // like "1 & 2") untouched since they're already human-written, not codes.
+// Tie-break / edge-case flags from RIASEC & Big Five are reclassified into two short labels
+// (the backend still sends the original long wording). Matched loosely so wording variants map too.
+const FLAG_RECLASSIFICATIONS: { match: RegExp; label: string }[] = [
+  { match: /undifferentiated|low differentiation/i, label: 'Balanced and Undifferentiated Profile' },
+  { match: /no strong riasec preference|stress vulnerability/i, label: 'No Clear Traits Emerging, Consider Retest' },
+];
+
+const formatLayerFlags = (flags: string[] | undefined): string => {
+  const labels = (flags ?? []).map((flag) => {
+    const trimmed = flag.trim();
+    return FLAG_RECLASSIFICATIONS.find((r) => r.match.test(trimmed))?.label ?? trimmed;
+  });
+  return [...new Set(labels)].filter(Boolean).join(', ');
+};
+
 const SNAKE_CASE_TOKEN = /^[a-zA-Z]+(_[a-zA-Z]+)+$/;
 const humanizeStringValue = (value: string): string =>
   SNAKE_CASE_TOKEN.test(value) ? toTitleCase(value) : value;
@@ -718,6 +733,8 @@ const normalizeAcademicRecords = (raw: unknown): AcademicRecord[] => {
         class7: pickString(r, 'class7', 'Class 7', 'c7'),
         class8: pickString(r, 'class8', 'Class 8', 'c8'),
         class9: pickString(r, 'class9', 'Class 9', 'c9'),
+        class11: pickString(r, 'class11', 'Class 11', 'c11'),
+        class12: pickString(r, 'class12', 'Class 12', 'c12'),
       };
     });
   }
@@ -741,6 +758,8 @@ const normalizeAcademicRecords = (raw: unknown): AcademicRecord[] => {
       class7: pickString(r, 'c7'),
       class8: pickString(r, 'c8'),
       class9: pickString(r, 'c9'),
+      class11: pickString(r, 'c11'),
+      class12: pickString(r, 'c12'),
       isOther: key === 'other',
       specifiedLabel: specifiedLabel || undefined,
     };
@@ -1103,10 +1122,10 @@ export const mapChartToFormData = (
           : { layer: '', trait: '', traitName: 'Not yet assessed', whatItMeasures: '', level: '', levelMeaning: '' },
       },
       redFlags: {
-        riasec: report?.riasec.flags.join(', ') ?? '',
-        bigFive: report?.bigFive.flags.join(', ') ?? '',
-        cogDec: report?.cognitive.flags.join(', ') ?? '',
-        aptitude: report?.aptitude.flags.join(', ') ?? '',
+        riasec: formatLayerFlags(report?.riasec.flags),
+        bigFive: formatLayerFlags(report?.bigFive.flags),
+        cogDec: formatLayerFlags(report?.cognitive.flags),
+        aptitude: formatLayerFlags(report?.aptitude.flags),
       },
       careerDnaNarrative: chart.counsellor.careerDnaNarrative ?? {
         dnaDefinition: '',
@@ -1147,11 +1166,11 @@ export const mapChartToFormData = (
       synthesisNotes: { F1: noteFor('F1'), F2: noteFor('F2'), F3: noteFor('F3') },
     },
     sectionE: {
-      roadmapGrid: chart.counsellor.roadmapGrid ?? {
+      roadmapGrid: (chart.counsellor.roadmapGrid ?? {
         nowSkills: '', nowActivities: '', nowHabits: '',
         c11Stream: '', c11Exams: '', c11Electives: '',
         afterDegrees: '', afterCertifications: '', afterAbroad: '',
-      },
+      }) as CounsellorFormChartData['sectionE']['roadmapGrid'],
       scriItems,
       academicCareerAlignment: chart.counsellor.alignmentRating
         ? alignmentToDisplay[chart.counsellor.alignmentRating]

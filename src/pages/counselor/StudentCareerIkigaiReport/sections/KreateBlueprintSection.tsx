@@ -3,6 +3,7 @@ import { RiRocketLine } from 'react-icons/ri';
 import { RoadmapGridJson, AlignmentRating } from '@/types/counsellorChart.types';
 import { ScriBandGuidance } from '@/types';
 import { ALIGNMENT_MEANING } from '@/utils/academicAlignmentGuidance';
+import type { SeniorRoadmap } from '@/mocks/studentFormChart.mock';
 import { EmptyState } from '@/components/EmptyState';
 import { CounsellorInsightsCard } from './CounsellorInsightsCard';
 import {
@@ -36,6 +37,7 @@ interface KreateBlueprintSectionProps {
   bandGuidance?: ScriBandGuidance[];
   alignmentRating?: AlignmentRating | null;
   notes?: Record<string, string>;
+  isSenior?: boolean;
 }
 
 const ALIGNMENT_LABEL: Record<AlignmentRating, string> = {
@@ -47,6 +49,11 @@ const ALIGNMENT_LABEL: Record<AlignmentRating, string> = {
 
 // "Parting Notes" — G1 onwards, per the Design Destiny template's kREATE Blueprint page.
 const INSIGHT_GROUPS = [{ prefix: 'G', title: 'Parting Notes' }] as const;
+// Class 11 / 12: SCRI notes are G, goals / parting notes are H.
+const SENIOR_INSIGHT_GROUPS = [
+  { prefix: 'G', title: 'About Your Confidence' },
+  { prefix: 'H', title: 'Parting Notes' },
+] as const;
 
 export const KreateBlueprintSection: React.FC<KreateBlueprintSectionProps> = ({
   roadmapGrid,
@@ -54,7 +61,13 @@ export const KreateBlueprintSection: React.FC<KreateBlueprintSectionProps> = ({
   bandGuidance,
   alignmentRating,
   notes = {},
+  isSenior,
 }) => {
+  const senior = roadmapGrid?.senior as SeniorRoadmap | undefined;
+  const seniorTables = ([11, 12] as const).filter(cls => {
+    const c = cls === 11 ? senior?.class11 : senior?.class12;
+    return !!c && Object.values(c).some(ph => Object.values(ph ?? {}).some(v => String(v ?? '').trim()));
+  });
   const currentBandDetail = bandGuidance?.find(b => b.band === scri?.band);
 
   return (
@@ -67,7 +80,51 @@ export const KreateBlueprintSection: React.FC<KreateBlueprintSectionProps> = ({
         <SectionSubtitle>Now · Class 11–12 · After Class 12</SectionSubtitle>
       </SectionHeaderGroup>
 
-      {roadmapGrid ? (
+      {isSenior ? (
+        seniorTables.length > 0 ? (
+          seniorTables.map(cls => {
+            const c = cls === 11 ? senior!.class11 : senior!.class12;
+            const phases = [
+              ['now', 'Right Now (0–3 Months)'],
+              ['year', `This Academic Year (3–12 Months, covering Class ${cls})`],
+              ['after', cls === 11 ? 'After Class 11 (13–24 Months)' : 'After Class 12 (1–3 Years)'],
+            ] as const;
+            return (
+              <React.Fragment key={cls}>
+                <TextCardTitle>Class {cls}</TextCardTitle>
+                <ReportGrid $cols={3}>
+                  {phases.map(([key, label]) => (
+                    <RoadmapPhaseCard key={key}>
+                      <PhaseBadge>{label}</PhaseBadge>
+                      <CareerDetailRow>
+                        <CareerDetailLabel>Skills to Build</CareerDetailLabel>
+                        <CareerDetailValue>{c[key]?.skills}</CareerDetailValue>
+                      </CareerDetailRow>
+                      <CareerDetailRow>
+                        <CareerDetailLabel>Activities / Exams</CareerDetailLabel>
+                        <CareerDetailValue>{c[key]?.activities}</CareerDetailValue>
+                      </CareerDetailRow>
+                      <CareerDetailRow>
+                        <CareerDetailLabel>Entrance Exams to Watch</CareerDetailLabel>
+                        <CareerDetailValue>{c[key]?.exams}</CareerDetailValue>
+                      </CareerDetailRow>
+                      <CareerDetailRow>
+                        <CareerDetailLabel>Immediate Next Step</CareerDetailLabel>
+                        <CareerDetailValue>{c[key]?.nextStep}</CareerDetailValue>
+                      </CareerDetailRow>
+                    </RoadmapPhaseCard>
+                  ))}
+                </ReportGrid>
+              </React.Fragment>
+            );
+          })
+        ) : (
+          <EmptyState
+            title="Blueprint not filled in yet"
+            description="Your counsellor hasn't filled in your kREATE Blueprint yet."
+          />
+        )
+      ) : roadmapGrid ? (
         <ReportGrid $cols={3}>
           <RoadmapPhaseCard>
             <PhaseBadge>Now (Class 9–10)</PhaseBadge>
@@ -175,7 +232,7 @@ export const KreateBlueprintSection: React.FC<KreateBlueprintSectionProps> = ({
         </div>
       </TextCard>
 
-      <CounsellorInsightsCard notes={notes} groups={INSIGHT_GROUPS} />
+      <CounsellorInsightsCard notes={notes} groups={isSenior ? SENIOR_INSIGHT_GROUPS : INSIGHT_GROUPS} />
     </ReportSectionBlock>
   );
 };

@@ -16,15 +16,18 @@ import { ReasoningCards } from './ReasoningCards';
 
 interface MyStreamFitSectionProps {
   data: StudentCareerIkigaiReportData['streamFit'];
+  // Class 11 / 12: only the student's current stream is shown (no alternative streams).
+  isSenior?: boolean;
 }
 
-export const MyStreamFitSection: React.FC<MyStreamFitSectionProps> = ({ data }) => {
+export const MyStreamFitSection: React.FC<MyStreamFitSectionProps> = ({ data, isSenior }) => {
+  const rows = isSenior ? data.table.slice(0, 1) : data.table;
   return (
     <ReportSectionBlock id="stream-fit">
       <SectionHeaderGroup>
         <SectionTitle>
           <RiGitBranchLine size={24} />
-          My Stream Fit — Class 11 & 12 Recommendation
+          {isSenior ? 'Current Stream Fit — Class 11 & 12' : 'My Stream Fit — Class 11 & 12 Recommendation'}
         </SectionTitle>
         <SectionSubtitle>
           Optimal academic stream alignment and subject combinations tailored to student aptitude benchmarks and career target domains.
@@ -47,7 +50,7 @@ export const MyStreamFitSection: React.FC<MyStreamFitSectionProps> = ({ data }) 
           <TraitCell>Explanation</TraitCell>
         </TraitMapHeaderRow>
 
-        {data.table.map(row => (
+        {rows.map(row => (
           <TraitMapDataRow
             key={row.id}
             style={{
@@ -69,6 +72,7 @@ export const MyStreamFitSection: React.FC<MyStreamFitSectionProps> = ({ data }) 
         ))}
       </TraitMapTableContainer>
 
+      {!isSenior && (
       <ReasoningCards
         items={data.table.map(row => ({
           id: row.id,
@@ -78,6 +82,7 @@ export const MyStreamFitSection: React.FC<MyStreamFitSectionProps> = ({ data }) 
           careerOutlook: row.careerFeasibility,
         }))}
       />
+      )}
     </ReportSectionBlock>
   );
 };

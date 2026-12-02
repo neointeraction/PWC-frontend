@@ -65,7 +65,46 @@ const formatGrade = (student: ApiStudentGrade): string => {
   return className || divisionName;
 };
 
+// A student the counsellor can assign into one of their slots — the subset of
+// ProjectStudentDetail the Assign Student modal reads.
+export interface AssignableStudent {
+  id: string;
+  name: string;
+  studentId?: string;
+  grade?: string;
+  mobile?: string;
+  email?: string;
+}
+
+interface ApiMyStudent {
+  id: string;
+  studentCode: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  mobile: string | null;
+  class: string | null;
+  division: string | null;
+}
+
 export const counselorSessionsService = {
+  // GET /sessions/counsellors/{id}/my-students?projectId — every student in the counsellor's
+  // project, booked with them or not. (GET /students is scoped, for a counsellor, to students
+  // who already have a session with them, so it can't feed "assign a student to my slot".)
+  getAssignableStudents: async (counsellorId: string, projectId: string): Promise<AssignableStudent[]> => {
+    const { data } = await apiClient.get<ApiMyStudent[]>(`/sessions/counsellors/${counsellorId}/my-students`, {
+      params: { projectId },
+    });
+    return data.map(s => ({
+      id: s.id,
+      name: formatFullName(s.firstName, s.lastName),
+      studentId: s.studentCode,
+      grade: [s.class, s.division].filter(Boolean).join(' - '),
+      mobile: s.mobile ?? '',
+      email: s.email,
+    }));
+  },
+
   getBoard: async (
     counsellorId: string,
     projects: CurrentCounselorProject[]

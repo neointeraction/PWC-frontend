@@ -101,9 +101,6 @@ export const AllSessionsPage: React.FC = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [params, setParams] = useSearchParams();
   const counselorName = useAuthStore(s => s.user?.name) || 'Counsellor';
-  // UI-only (not yet bound to the backend): slots added via "Update My Availability" are
-  // layered over the real board rows locally.
-  const [localSlots, setLocalSlots] = useState<CounselorSessionRow[]>([]);
   const [assigning, setAssigning] = useState<CounselorSessionRow | null>(null);
   const [dateFilter, setDateFilter] = useState<string>('');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -121,11 +118,7 @@ export const AllSessionsPage: React.FC = () => {
     }
   }, [projectSummaries, selectedProjectId]);
 
-  const sessions: CounselorSessionRow[] = useMemo(
-    () =>
-      [...(boardRows ?? []), ...localSlots],
-    [boardRows, localSlots]
-  );
+  const sessions: CounselorSessionRow[] = useMemo(() => boardRows ?? [], [boardRows]);
 
   const selectedProject: CounselorProjectSummary | undefined = projectSummaries.find(
     p => p.projectId === selectedProjectId
@@ -169,31 +162,22 @@ export const AllSessionsPage: React.FC = () => {
       });
   }, [sessions, sortOrder]);
 
-  // Uploaded availability → new open (NB) slots in the Sessions table.
-  const handleAvailabilitySaved = (
-    slots: { date: string; startTime: string; endTime: string }[]
-  ) => {
-    const created: CounselorSessionRow[] = slots.map((slot, i) => {
-      const parsed = dayjs(`${slot.date} ${slot.startTime}`);
-      const start = parsed.isValid() ? parsed : dayjs().add(1, 'day');
-      return {
-        id: `slot-${Date.now()}-${i}`,
-        institutionName: selectedProject?.instituteName || selectedProject?.name || '',
-        projectId: selectedProjectId ?? undefined,
-        projectName: selectedProject?.name,
-        sessionTitle: 'Open slot',
-        scheduledDate: start.format('YYYY-MM-DD'),
-        startTime: slot.startTime,
-        endTime: slot.endTime,
-        dateTime: start.toISOString(),
-        timeSlot: `${slot.startTime} - ${slot.endTime}`,
-        isBooked: false,
-        isCompleted: false,
-        counsellorJoinedAt: null,
-        counsellorNoShow: false,
-      };
-    });
-    setLocalSlots(prev => [...prev, ...created]);
+  // "Update My Availability" → POST /sessions/slots for this counsellor on the selected
+  // project; the new open (NB) slots then come back in the board.
+  const availabilityMutation = useMutation({
+    mutationFn: (slots: { date: string; startTime: string; endTime: string }[]) =>
+      sessionsService.addSlots({ projectId: selectedProjectId!, counsellorId: me!.id, slots }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['counselor-sessions-board', me?.id] });
+    },
+    onError: (err: unknown) => {
+      toast.error('Update Failed', getApiErrorMessage(err, 'Unable to update your availability.'));
+    },
+  });
+
+  const handleAvailabilitySave = async (slots: { date: string; startTime: string; endTime: string }[]) => {
+    const result = await availabilityMutation.mutateAsync(slots);
+    return { added: result.added, skipped: result.skipped.length };
   };
 
   // POST /sessions — book the chosen student into this slot's time with this counsellor.
@@ -208,7 +192,6 @@ export const AllSessionsPage: React.FC = () => {
         endTime: input.row.endTime,
       }),
     onSuccess: (_data, { row }) => {
-      setLocalSlots(prev => prev.filter(s => s.id !== row.id));
       queryClient.invalidateQueries({ queryKey: ['counselor-sessions-board', me?.id] });
       toast.success('Student Assigned', `Student assigned to the slot on ${dayjs(row.dateTime).format('DD MMM YYYY')}.`);
       setAssigning(null);
@@ -546,7 +529,8 @@ export const AllSessionsPage: React.FC = () => {
         isOpen={isAvailabilityOpen}
         onClose={() => setIsAvailabilityOpen(false)}
         projectName={selectedProject?.instituteName || selectedProject?.name || ''}
-        onSaved={handleAvailabilitySaved}
+        onSave={handleAvailabilitySave}
+        isSaving={availabilityMutation.isPending}
       />
 
       <AssignStudentModal
@@ -567,6 +551,7 @@ export const AllSessionsPage: React.FC = () => {
             : null
         }
         projectId={assigning?.projectId}
+        counsellorId={me?.id}
         onSave={({ studentId, sessionType }) =>
           assigning && assignMutation.mutate({ row: assigning, studentId, sessionType })
         }

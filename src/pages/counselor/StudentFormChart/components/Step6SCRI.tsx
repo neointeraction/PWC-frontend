@@ -40,6 +40,7 @@ interface Step6SCRIProps {
     alignment: CounsellorFormChartData['sectionE']['academicCareerAlignment']
   ) => void;
   onChangeNotes: (code: string, value: string) => void;
+  isSenior?: boolean;
 }
 
 const synthesisRowsGDef = [
@@ -64,6 +65,44 @@ const synthesisRowsGDef = [
       "Cross-check : Read the SCRI Band alongside the Academic × Career Alignment rating; a low Band combined with 'Misaligned' means the stream/career recommendation should be treated as provisional, not final.",
   },
 ];
+
+// Class 11 / 12 SCRI notes (H1–H4 in the chart; H5 "next checkpoint" needs a backend note
+// code). Stored under G1–G4 like the 9/10 notes.
+const seniorSynthesisRowsGDef = [
+  {
+    code: 'G1',
+    placeholder:
+      'Behavioural evidence : Note the specific behaviours or statements observed in-session that justify each S1–S6 score (e.g. "asked three follow-up questions unprompted" -> strong S5).',
+  },
+  {
+    code: 'G2',
+    placeholder:
+      'Pacing decision : If the SCRI Band is 1 or 2 (Pre-/Early Exploration), soften the roadmap pacing: prioritise trust-building and low-pressure exploration over firm stream/degree decisions.',
+  },
+  {
+    code: 'G3',
+    placeholder:
+      'Momentum plan : If the SCRI Band is 3 or 4 (Active Exploration / Career Ready), proceed with the concrete next steps in the Roadmap and share the pathway confidently with parents at the PTM.',
+  },
+  {
+    code: 'G4',
+    placeholder:
+      "Cross-check : Read the SCRI Band alongside the Academic × Career Alignment rating; a low Band combined with 'Misaligned' means the stream/career recommendation should be treated as provisional, not final.",
+  },
+];
+
+// Class 11 / 12 student-facing wording for the Academic × Career Alignment ratings
+// (compares the favourite subject against the top Career Compass domain(s)).
+const seniorAlignmentDescriptionMap: Record<string, string> = {
+  'Strongly Aligned':
+    'The subject you enjoy the most and the career direction that suits you both come from the same set of strengths. Build on this interest by exploring relevant degree options, subject requirements and career pathways.',
+  'Partially Aligned':
+    'There is a meaningful connection between what you enjoy studying and your emerging career direction, although the match is not complete. Explore the subjects, courses and careers involved before finalising your academic choices.',
+  Misaligned:
+    'Your favourite subject and your emerging career direction do not appear to point in the same direction at present. This does not mean you have chosen the wrong subjects or career. It is an opportunity to understand your interests, strengths and available pathways more closely.',
+  'Not Yet Assessed':
+    "There isn't enough information yet to compare your academic interest with a career direction. This usually just means our conversation needs longer time to understand better, please explore further with details.",
+};
 
 const alignmentOptions = [
   { value: 'Strongly Aligned', label: 'Strongly Aligned' },
@@ -131,6 +170,7 @@ export const Step6SCRI: React.FC<Step6SCRIProps> = ({
   onChangeScriRating,
   onChangeAlignment,
   onChangeNotes,
+  isSenior = false,
 }) => {
   const { scriItems, academicCareerAlignment, synthesisNotes } = data;
 
@@ -252,7 +292,7 @@ export const Step6SCRI: React.FC<Step6SCRIProps> = ({
             options={alignmentOptions}
           />
         </div>
-        {alignmentDescriptionMap[academicCareerAlignment] && (
+        {(isSenior ? seniorAlignmentDescriptionMap : alignmentDescriptionMap)[academicCareerAlignment] && (
           <div
             style={{
               fontSize: '0.875rem',
@@ -265,7 +305,7 @@ export const Step6SCRI: React.FC<Step6SCRIProps> = ({
               border: '1px solid #E2E8F0',
             }}
           >
-            {alignmentDescriptionMap[academicCareerAlignment]}
+            {(isSenior ? seniorAlignmentDescriptionMap : alignmentDescriptionMap)[academicCareerAlignment]}
           </div>
         )}
       </SectionBlock>
@@ -273,7 +313,7 @@ export const Step6SCRI: React.FC<Step6SCRIProps> = ({
       {/* Synthesis Notes G1–G4 */}
       <SynthesisNotesPanel
         title="Counsellor Synthesis Notes"
-        rows={synthesisRowsGDef}
+        rows={isSenior ? seniorSynthesisRowsGDef : synthesisRowsGDef}
         notes={synthesisNotes}
         onChangeNote={onChangeNotes}
       />

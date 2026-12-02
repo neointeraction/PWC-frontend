@@ -27,6 +27,7 @@ import { studentService } from '@/services/student.service';
 import { getApiErrorMessage, getApiErrorStatus, formatFullName } from '@/utils';
 import { useToast } from '@/hooks';
 import { useAuthStore } from '@/store';
+import { isClass1112 } from '@/utils/classBand';
 
 import { StudentProfileSection } from './sections/StudentProfileSection';
 import { MyTraitMapSection } from './sections/MyTraitMapSection';
@@ -251,6 +252,8 @@ export const StudentCareerIkigaiReportPage: React.FC = () => {
     return (parts[0] ?? '').slice(0, 2).toUpperCase();
   };
 
+  const isSenior = isClass1112(reportData?.studentInfo.gradeClass);
+
   if (isLoading) {
     return <Loader fullPage />;
   }
@@ -386,8 +389,8 @@ export const StudentCareerIkigaiReportPage: React.FC = () => {
             metrics={reportData.reliability}
             notes={reportNotes}
           />
-          <MyStreamFitSection data={reportData.streamFit} />
-          <GraduationPathwaysSection data={reportData.graduation} />
+          <MyStreamFitSection data={reportData.streamFit} isSenior={isSenior} />
+          <GraduationPathwaysSection data={reportData.graduation} isSenior={isSenior} />
           <EducationPathwaysSection
             colleges={counsellorChart?.counsellor.collegesTable}
             exams={counsellorChart?.counsellor.entranceExamsTable}
@@ -403,6 +406,7 @@ export const StudentCareerIkigaiReportPage: React.FC = () => {
             bandGuidance={scriBandGuidance}
             alignmentRating={counsellorChart?.counsellor.alignmentRating}
             notes={reportNotes}
+            isSenior={isSenior}
           />
         </ReportMainContent>
       </ReportBodyLayout>

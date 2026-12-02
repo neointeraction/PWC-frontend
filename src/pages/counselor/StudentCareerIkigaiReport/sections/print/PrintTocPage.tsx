@@ -26,6 +26,7 @@ const TOC_ROWS = [
 
 interface PrintTocPageProps {
   gradeClass: string;
+  isSenior?: boolean;
   // Physical start page of every section, in PrintReportContent.tsx's render order
   // (measured just before printing, since long sections span several pages).
   sectionStartPages: number[] | null;
@@ -75,7 +76,17 @@ const PILLARS = [
   },
 ];
 
-export const PrintTocPage: React.FC<PrintTocPageProps> = ({ gradeClass, sectionStartPages }) => (
+// Class 11 / 12 report: Education Pathways carries two sub-entries (they sit on the same
+// page as their parent, so only top-level rows consume a section index).
+const SENIOR_SUB_ROWS: Record<string, string[]> = {
+  'Education Pathways': ['Colleges Shortlisted after Class 11&12', 'Entrance Exams to Prepare'],
+};
+
+export const PrintTocPage: React.FC<PrintTocPageProps> = ({
+  gradeClass,
+  isSenior,
+  sectionStartPages,
+}) => (
   <PrintPageChrome gradeClass={gradeClass}>
     <PrintTocTitle>Table of Contents</PrintTocTitle>
     <PrintTocList>
@@ -91,7 +102,21 @@ export const PrintTocPage: React.FC<PrintTocPageProps> = ({ gradeClass, sectionS
             )}
           </PrintTocPageBadge>
         </PrintTocRow>
-      ))}
+      )).flatMap((node, index) => [
+        node,
+        ...(isSenior ? SENIOR_SUB_ROWS[TOC_ROWS[index]] ?? [] : []).map(sub => (
+          <PrintTocRow key={`${TOC_ROWS[index]}-${sub}`} style={{ paddingLeft: '28px', fontSize: '0.92em' }}>
+            <span>{sub}</span>
+            <PrintTocLeader />
+            <PrintTocPageBadge>
+              {pad2(
+                sectionStartPages?.[FIRST_CONTENT_SECTION + index] ??
+                  FIRST_CONTENT_SECTION + index + 1,
+              )}
+            </PrintTocPageBadge>
+          </PrintTocRow>
+        )),
+      ])}
     </PrintTocList>
 
     <PrintPillars>

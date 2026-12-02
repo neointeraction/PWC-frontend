@@ -7,12 +7,12 @@ import { FileUpload } from '@/components/FileUpload';
 import { Table, Column } from '@/components/Table';
 import { Button } from '@/components/Button';
 import { Tooltip } from '@/components/Tooltip';
-import { parseExcelFile } from '@/utils/excelParser';
+import { parseExcelFile, toISODate, toHHMM } from '@/utils/excelParser';
 import { useAuthStore } from '@/store/auth.store';
 import { useToast } from '@/hooks';
 
 // UI mockup — mirrors the admin "Add Counselors to Project" availability-sheet upload
-// (master's AddCounselorModal). Parsed slots stay in local state; submit only shows a toast.
+// (master's AddCounselorModal). Submit saves the parsed slots via the page's onSave (POST /sessions/slots).
 
 const ModalBodyWrapper = styled.div`
   display: flex;
@@ -58,15 +58,17 @@ interface UpdateAvailabilityModalProps {
   isOpen: boolean;
   onClose: () => void;
   projectName: string;
-  /** Called with the uploaded slots so the page can list them as open (NB) slots. */
-  onSaved?: (slots: { date: string; startTime: string; endTime: string }[]) => void;
+  /** Saves the uploaded slots; resolves with how many were added. Rejects on failure (the page toasts). */
+  onSave: (slots: { date: string; startTime: string; endTime: string }[]) => Promise<{ added: number; skipped: number }>;
+  isSaving?: boolean;
 }
 
 export const UpdateAvailabilityModal: React.FC<UpdateAvailabilityModalProps> = ({
   isOpen,
   onClose,
   projectName,
-  onSaved,
+  onSave,
+  isSaving,
 }) => {
   const [availabilityList, setAvailabilityList] = useState<AvailabilityRow[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -107,9 +109,9 @@ export const UpdateAvailabilityModal: React.FC<UpdateAvailabilityModalProps> = (
               matchStatus: 'matched',
             });
           }
-          const date = (row['Date'] || row['date'] || '').trim();
-          const startTime = (row['Start Time'] || row['startTime'] || row['Start'] || '').trim();
-          const endTime = (row['End Time'] || row['endTime'] || row['End'] || '').trim();
+          const date = toISODate(row['Date'] || row['date'] || '');
+          const startTime = toHHMM(row['Start Time'] || row['startTime'] || row['Start'] || '');
+          const endTime = toHHMM(row['End Time'] || row['endTime'] || row['End'] || '');
           if (date && startTime && endTime) {
             byCode.get(code)!.slots.push({ date, startTime, endTime });
           }
@@ -148,15 +150,21 @@ export const UpdateAvailabilityModal: React.FC<UpdateAvailabilityModalProps> = (
 
   const totalSlots = availabilityList.reduce((n, p) => n + p.slots.length, 0);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (availabilityList.length === 0) {
       toast.error('No Availability', 'Please upload your availability sheet.');
       return;
     }
-    onSaved?.(availabilityList.flatMap(a => a.slots));
+    let result: { added: number; skipped: number };
+    try {
+      result = await onSave(availabilityList.flatMap(a => a.slots));
+    } catch {
+      return;
+    }
     toast.success(
       'Availability Updated',
-      `${totalSlots} slot(s) added to your availability.`
+      `${result.added} slot(s) added to your availability.` +
+        (result.skipped > 0 ? ` ${result.skipped} skipped (already in your availability).` : '')
     );
     setAvailabilityList([]);
     setSelectedFile(null);
@@ -219,6 +227,7 @@ export const UpdateAvailabilityModal: React.FC<UpdateAvailabilityModalProps> = (
           <Button
             onClick={handleSave}
             disabled={availabilityList.length === 0}
+            isLoading={isSaving}
             leftIcon={<RiSave3Line size={16} />}
           >
             Update Availability {totalSlots > 0 ? `(${totalSlots})` : ''}

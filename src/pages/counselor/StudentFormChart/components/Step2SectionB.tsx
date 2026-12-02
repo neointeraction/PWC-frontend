@@ -32,7 +32,52 @@ interface Step2SectionBProps {
     value: string
   ) => void;
   onChangeRedFlags?: (key: string, value: string) => void;
+  isSenior?: boolean;
 }
+
+const seniorSynthesisRowsPreDef = [
+  {
+    code: 'B1',
+    placeholder:
+      "Strength alignment : Compare the student's self-rated strengths (B1.1–B1.2) with the parent's view and the special skill the parent alone noticed (B1.3); flag any strength the student may be underselling or overselling.",
+  },
+  {
+    code: 'B2',
+    placeholder:
+      "Personality synthesis : Reconcile the student's perceived personality type (B2.1) with the parent's account of their decision-making approach (B2.2, both columns); note whether the two paint a consistent or conflicting picture.",
+  },
+  {
+    code: 'B3',
+    placeholder:
+      'Resilience pattern : From the study obstacle (B3.1) and failure response (B3.2), note whether the student is reflective, deflecting, or demotivated under pressure; this shapes how directly to deliver assessment feedback in-session.',
+  },
+  {
+    code: 'B4',
+    placeholder:
+      'Cross-check against traits : Compare this self-reported personality picture with the assessed Emotional Stability, Conscientiousness and Uncertainty Tolerance scores later in this form; note agreement or contradiction.',
+  },
+  {
+    code: 'B5',
+    placeholder:
+      "Divergence flag : Record any notable gap between the student's self-image and the parent's observation in this section that needs sensitive handling in the session.",
+  },
+];
+
+const seniorDnaRowsDef = [
+  { code: 'dnaDefinition', placeholder: 'Activity in or outside school which can reinforce CAREER STYLE' },
+  { code: 'careerStyleReveals', placeholder: 'Activity or skill which can reinforce PERSONAL SIGNATURE' },
+  { code: 'personalityStyleReveals', placeholder: 'Activity or skill which can reinforce THINKING MODE' },
+  {
+    code: 'thinkingModeReveals',
+    placeholder:
+      'If either is flagged “No Strong RIASEC Preference Emerging” or “Highly Undifferentiated Profile”, treat the Career Style output as a starting point for exploration, not a settled preference, and plan a qualitative follow-up conversation.',
+  },
+  {
+    code: 'aptitudeProfileReveals',
+    placeholder:
+      'If the Big Five profile triggered either flag: “Stress Vulnerability - Flag for Counsellor Attention” or “Balanced Personality Profile, Low Differentiation”, then the first warrants a gentle, non-clinical check-in during the session; the second means the Personal Signature label should be held loosely',
+  },
+];
 
 const TRAIT_ROW_GRID = '48px 1.1fr 1.9fr 150px 1.9fr';
 
@@ -93,6 +138,7 @@ export const Step2SectionB: React.FC<Step2SectionBProps> = ({
   data,
   onChangeNotesPre,
   onChangeDna,
+  isSenior = false,
 }) => {
   const riasecTraits = data.traitsTable.filter(t => t.layerTrait.toLowerCase().includes('riasec'));
   const bigFiveTraits = data.traitsTable.filter(t =>
@@ -232,7 +278,7 @@ export const Step2SectionB: React.FC<Step2SectionBProps> = ({
 
       <SynthesisNotesPanel
         title="Counsellor Synthesis Notes"
-        rows={synthesisRowsPreDef}
+        rows={isSenior ? seniorSynthesisRowsPreDef : synthesisRowsPreDef}
         notes={data.synthesisNotesPre}
         onChangeNote={onChangeNotesPre}
       />
@@ -324,7 +370,7 @@ export const Step2SectionB: React.FC<Step2SectionBProps> = ({
       {/* Career DNA Narrative Block */}
       <SynthesisNotesPanel
         title="Counsellor Synthesis Notes"
-        rows={dnaRowsDef}
+        rows={isSenior ? seniorDnaRowsDef : dnaRowsDef}
         notes={data.careerDnaNarrative as any}
         onChangeNote={(code, value) => onChangeDna(code as any, value)}
       />

@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { Select } from '@/components/Select';
 import { projectService } from '@/services/project.service';
+import { counselorSessionsService, AssignableStudent } from '@/services/counselorSessions.service';
 import { CounselorSession, ProjectSlot } from '@/types/project.types';
 import { formatDate } from '@/utils';
 
@@ -66,6 +67,9 @@ interface AssignStudentModalProps {
   session: CounselorSession | null;
   slot: ProjectSlot | null;
   projectId?: string;
+  /** Set when a counsellor is assigning into their own slot: lists students via their
+   * my-students endpoint instead of the admin project-students list. */
+  counsellorId?: string;
   onSave: (input: { studentId: string; sessionType: 'S1' | 'S2' }) => void;
   isSaving?: boolean;
 }
@@ -77,6 +81,7 @@ export const AssignStudentModal: React.FC<AssignStudentModalProps> = ({
   session,
   slot,
   projectId,
+  counsellorId,
   onSave,
   isSaving,
 }) => {
@@ -89,8 +94,11 @@ export const AssignStudentModal: React.FC<AssignStudentModalProps> = ({
   // The dropdown is the project's own roster; the value is the student id the booking
   // endpoint needs, not a display name.
   const { data: students = [] } = useQuery({
-    queryKey: ['projectStudents', projectId],
-    queryFn: () => projectService.getProjectStudents(projectId as string),
+    queryKey: counsellorId ? ['assignableStudents', counsellorId, projectId] : ['projectStudents', projectId],
+    queryFn: (): Promise<AssignableStudent[]> =>
+      counsellorId
+        ? counselorSessionsService.getAssignableStudents(counsellorId, projectId as string)
+        : projectService.getProjectStudents(projectId as string),
     enabled: Boolean(projectId) && isOpen,
   });
 

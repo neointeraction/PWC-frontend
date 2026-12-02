@@ -31,6 +31,7 @@ interface Step4SectionDProps {
   onAmendMirrorPair?: (questionCode: string, amendedOption: number) => void;
   onRevertMirrorPair?: (questionCode: string) => void;
   mirrorPairActionPending?: boolean;
+  isSenior?: boolean;
 }
 
 const SEVERITY_BADGE_VARIANT: Record<MirrorPairSummaryItem['severity'], 'success' | 'default' | 'warning' | 'danger'> = {
@@ -55,6 +56,21 @@ const RESPONSE_LABELS: Record<number, string> = {
 
 // F1-F3 (not G1-G3 — those codes belong to the SCRI step's synthesis notes on the
 // backend; reusing them here would silently collide with Step6SCRI's saved notes).
+// Class 11 / 12 reliability notes (G1–G2 in the chart): same EIM / re-assessment guidance,
+// without the Class 9/10 AAI row. Stored under F1/F2 like the 9/10 notes.
+const seniorSynthesisRowsGDef = [
+  {
+    code: 'F1',
+    placeholder:
+      'EIM follow-up : If below 75%, plan to gently re-probe Mirror Pair items conversationally, rather than presenting the personality profile as fixed.',
+  },
+  {
+    code: 'F2',
+    placeholder:
+      'Re-assessment call : Based on the reliability picture, note whether a full re-assessment is warranted, or whether a supplementary conversation in-session is sufficient to firm up the profile.',
+  },
+];
+
 const synthesisRowsGDef = [
   { code: 'F1', placeholder: "EIM follow-up : If below 75%, plan to gently re-probe Mirror Pair items conversationally, rather than presenting the personality profile as fixed." },
   { code: 'F2', placeholder: "AAI / 'Don't Know' pattern : A high proportion of 'Don't Know' responses signals genuine uncertainty, low confidence, or disengagement, not necessarily low ability. Note which specific aptitude areas had the most 'Don't Know' responses and frame these as development opportunities if required in career planning or academics. Read this with ACI parameter also." },
@@ -129,6 +145,7 @@ export const Step4SectionD: React.FC<Step4SectionDProps> = ({
   onChangeNotes,
   onAmendMirrorPair,
   mirrorPairActionPending,
+  isSenior = false,
 }) => {
   const strongPairs = data.mirrorPairs.filter(p => p.severity === 'strong');
   const flaggedCount = strongPairs.filter(p => p.flagged).length;
@@ -187,53 +204,58 @@ export const Step4SectionD: React.FC<Step4SectionDProps> = ({
           }
 
           return (
-            <div
-              key={item.code}
-              style={{
-                marginTop: '20px',
-                border: '1px solid #E2E8F0',
-                borderRadius: '4px',
-                padding: '16px',
-                backgroundColor: '#FFFFFF',
-              }}
-            >
-              <CategoryBlockHeader>
-                <CategoryBlockTitle>
-                  {item.code} — {item.name}
-                  {item.measure && <i> ({item.measure})</i>}
-                </CategoryBlockTitle>
-              </CategoryBlockHeader>
+            <React.Fragment key={item.code}>
+              <div
+                style={{
+                  marginTop: '20px',
+                  border: '1px solid #E2E8F0',
+                  borderRadius: '4px',
+                  padding: '16px',
+                  backgroundColor: '#FFFFFF',
+                }}
+              >
+                <CategoryBlockHeader>
+                  <CategoryBlockTitle>
+                    {item.code} — {item.name}
+                    {item.measure && <i> ({item.measure})</i>}
+                  </CategoryBlockTitle>
+                </CategoryBlockHeader>
 
-              <TraitTableContainer style={{ overflowX: 'auto' }}>
-                <TraitTableHeaderRow style={{ gridTemplateColumns: RELIABILITY_ROW_GRID, minWidth: '900px' }}>
-                  <TraitTableHeaderCell>Measure</TraitTableHeaderCell>
-                  <TraitTableHeaderCell $align="center">Score</TraitTableHeaderCell>
-                  <TraitTableHeaderCell $align="center">Status</TraitTableHeaderCell>
-                  <TraitTableHeaderCell>Explanation</TraitTableHeaderCell>
-                </TraitTableHeaderRow>
+                <TraitTableContainer style={{ overflowX: 'auto' }}>
+                  <TraitTableHeaderRow style={{ gridTemplateColumns: RELIABILITY_ROW_GRID, minWidth: '900px' }}>
+                    <TraitTableHeaderCell>Measure</TraitTableHeaderCell>
+                    <TraitTableHeaderCell $align="center">Score</TraitTableHeaderCell>
+                    <TraitTableHeaderCell $align="center">Status</TraitTableHeaderCell>
+                    <TraitTableHeaderCell>Explanation</TraitTableHeaderCell>
+                  </TraitTableHeaderRow>
 
-                <TraitDataRow style={{ gridTemplateColumns: RELIABILITY_ROW_GRID, minWidth: '900px' }}>
-                  <TraitCell $secondary>{item.guidingQuestion}</TraitCell>
-                  <TraitCell $align="center" $bold>
-                    {score || '—'}
-                  </TraitCell>
-                  <TraitCell
-                    $align="center"
-                    style={{
-                      fontWeight: 600,
-                      fontStyle: 'italic',
-                      color:
-                        label.toLowerCase().includes('high') || label.toLowerCase().includes('optimal')
-                          ? '#16A34A'
-                          : '#0F172A',
-                    }}
-                  >
-                    {label}
-                  </TraitCell>
-                  <TraitCell $secondary>{item.explanationText}</TraitCell>
-                </TraitDataRow>
-              </TraitTableContainer>
-            </div>
+                  <TraitDataRow style={{ gridTemplateColumns: RELIABILITY_ROW_GRID, minWidth: '900px' }}>
+                    <TraitCell $secondary>{item.guidingQuestion}</TraitCell>
+                    <TraitCell $align="center" $bold>
+                      {score || '—'}
+                    </TraitCell>
+                    <TraitCell
+                      $align="center"
+                      style={{
+                        fontWeight: 600,
+                        fontStyle: 'italic',
+                        color:
+                          label.toLowerCase().includes('high') || label.toLowerCase().includes('optimal')
+                            ? '#16A34A'
+                            : '#0F172A',
+                      }}
+                    >
+                      {label}
+                    </TraitCell>
+                    <TraitCell $secondary>{item.explanationText}</TraitCell>
+                  </TraitDataRow>
+                </TraitTableContainer>
+              </div>
+              {/* Separates the response-quality measures (EIM, HRS) from the aptitude ones (ACI, AAI). */}
+              {item.code === 'HRS' && (
+                <hr aria-hidden style={{ margin: '28px 0 8px', border: 0, borderTop: '1px solid #CBD5E1' }} />
+              )}
+            </React.Fragment>
           );
         })}
       </SectionBlock>
@@ -322,7 +344,7 @@ export const Step4SectionD: React.FC<Step4SectionDProps> = ({
 
       <SynthesisNotesPanel
         title="Counsellor Synthesis Notes"
-        rows={synthesisRowsGDef}
+        rows={isSenior ? seniorSynthesisRowsGDef : synthesisRowsGDef}
         notes={data.synthesisNotes}
         onChangeNote={onChangeNotes}
       />

@@ -794,6 +794,7 @@ export const projectService = {
         stageCompletedDate: st.stageInfo?.stageEnteredAt
           ? st.stageInfo.stageEnteredAt.slice(0, 10)
           : undefined,
+        daysInStage: st.stageInfo?.ageDays,
         isFlagged: !discontinued && (st.stageInfo?.flagged ?? false),
         flagReason: discontinued ? null : st.stageInfo?.flagReason ?? null,
         counselorId: assignedSession.counselorId,

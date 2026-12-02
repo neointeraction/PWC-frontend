@@ -4,6 +4,9 @@ export interface AcademicRecord {
   class7: string;
   class8: string;
   class9: string;
+  // Class 11 / 12 students only — the senior-secondary Academic Record columns.
+  class11?: string;
+  class12?: string;
   isOther?: boolean;
   // Free text the student entered next to the row label — e.g. which language for
   // "Second Language", or the subject name for "Other subject".
@@ -210,6 +213,17 @@ export interface RoadmapGridData {
   afterDegrees: string;
   afterCertifications: string;
   afterAbroad: string;
+  // Class 11 / 12 students: one 3-phase table per class. Local state only until the
+  // backend persists it; the phases a counsellor leaves blank are left out of the report.
+  senior?: SeniorRoadmap;
+}
+
+export type SeniorRoadmapPhaseKey = 'now' | 'year' | 'after';
+export type SeniorRoadmapFieldKey = 'skills' | 'activities' | 'exams' | 'nextStep';
+export type SeniorRoadmapPhase = Record<SeniorRoadmapFieldKey, string>;
+export interface SeniorRoadmap {
+  class11: Record<SeniorRoadmapPhaseKey, SeniorRoadmapPhase>;
+  class12: Record<SeniorRoadmapPhaseKey, SeniorRoadmapPhase>;
 }
 
 export interface CounsellorFormChartData {

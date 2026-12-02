@@ -16,9 +16,47 @@ import { ReasoningCards } from './ReasoningCards';
 
 interface GraduationPathwaysSectionProps {
   data: StudentCareerIkigaiReportData['graduation'];
+  // Class 11 / 12: 3 options with Reasoning inline, no confidence-level columns.
+  isSenior?: boolean;
 }
 
-export const GraduationPathwaysSection: React.FC<GraduationPathwaysSectionProps> = ({ data }) => {
+export const GraduationPathwaysSection: React.FC<GraduationPathwaysSectionProps> = ({ data, isSenior }) => {
+  if (isSenior) {
+    const cols = '150px 180px 180px 180px 1fr 200px';
+    return (
+      <ReportSectionBlock id="graduation-pathways">
+        <SectionHeaderGroup>
+          <SectionTitle>
+            <RiGraduationCapLine size={24} />
+            Graduation Pathways
+          </SectionTitle>
+          <SectionSubtitle>
+            Based on the stream of Class 11 & 12, for the graduation programme, the below is recommended.
+          </SectionSubtitle>
+        </SectionHeaderGroup>
+        <TraitMapTableContainer>
+          <TraitMapHeaderRow style={{ gridTemplateColumns: cols, minWidth: '1100px' }}>
+            <TraitCell>Cluster</TraitCell>
+            <TraitCell>Main Stream</TraitCell>
+            <TraitCell>Sub-Stream</TraitCell>
+            <TraitCell>Specialization</TraitCell>
+            <TraitCell>Reasoning</TraitCell>
+            <TraitCell>Key Exams</TraitCell>
+          </TraitMapHeaderRow>
+          {data.pathways.slice(0, 3).map(row => (
+            <TraitMapDataRow key={row.id} style={{ gridTemplateColumns: cols, minWidth: '1100px' }}>
+              <TraitCell style={{ fontWeight: 700, color: '#4F46E5' }}>{row.cluster}</TraitCell>
+              <TraitCell style={{ fontWeight: 600 }}>{row.mainStream}</TraitCell>
+              <TraitCell style={{ fontWeight: 700 }}>{row.subStream}</TraitCell>
+              <TraitCell style={{ fontWeight: 500 }}>{row.specialisations}</TraitCell>
+              <TraitCell>{row.reasoning}</TraitCell>
+              <TraitCell style={{ fontWeight: 600 }}>{row.keyExams}</TraitCell>
+            </TraitMapDataRow>
+          ))}
+        </TraitMapTableContainer>
+      </ReportSectionBlock>
+    );
+  }
   return (
     <ReportSectionBlock id="graduation-pathways">
       <SectionHeaderGroup>
