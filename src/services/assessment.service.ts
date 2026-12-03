@@ -1,3 +1,4 @@
+import { requiresStream } from '@/constants/academicStreams';
 import { apiClient } from './api';
 
 export type AssessmentSection = 'RIASEC' | 'BIG_FIVE' | 'APTITUDE' | 'COGNITIVE';
@@ -85,6 +86,23 @@ const mapAttempt = (a: ApiAttempt): AssessmentAttempt => ({
 });
 
 export const assessmentService = {
+  // The question bank a student is assessed on: Class 11/12 banks are stream-specific
+  // (CLASS_11_12_COMMERCE …), the rest use CLASS_9_10. Mirrors the backend's
+  // resolveStudentAssessmentCohort; falls back to CLASS_9_10 while a stream bank isn't seeded.
+  getStudentBank: async (studentId: string): Promise<AssessmentQuestion[]> => {
+    const { data: student } = await apiClient.get<{ className?: string; stream?: string | null }>(
+      `/students/${studentId}`
+    );
+    const bank =
+      requiresStream(student.className) && student.stream
+        ? `CLASS_11_12_${student.stream}`
+        : 'CLASS_9_10';
+    const questions = await assessmentService.getQuestions(bank);
+    return questions.length > 0 || bank === 'CLASS_9_10'
+      ? questions
+      : assessmentService.getQuestions('CLASS_9_10');
+  },
+
   // GET /api/v1/assessment/questions?cohort=&section= — the full authoritative bank,
   // in presentation order (correctOption excluded). Source for rendering the form.
   getQuestions: async (cohort: string, section?: AssessmentSection): Promise<AssessmentQuestion[]> => {
@@ -97,7 +115,7 @@ export const assessmentService = {
 
   // POST /api/v1/assessment/attempts { studentId, cohort } — start a new attempt or resume
   // the existing IN_PROGRESS one. 409 if the student already has a SUBMITTED attempt.
-  startAttempt: async (studentId: string, cohort: string): Promise<AssessmentAttempt> => {
+  startAttempt: async (studentId: string, cohort?: string): Promise<AssessmentAttempt> => {
     const { data } = await apiClient.post<ApiAttempt>('/assessment/attempts', { studentId, cohort });
     return mapAttempt(data);
   },

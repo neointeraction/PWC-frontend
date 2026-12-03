@@ -195,21 +195,6 @@ export const AssessmentFormPage: React.FC = () => {
   const queryClient = useQueryClient();
   const { data: me, isLoading: isMeLoading } = useCurrentStudent();
   const cohort = me?.cohort?.code;
-
-  // Authoritative question bank from the backend, mapped into the wizard shape.
-  const { data: backendQuestions, isLoading: isQuestionsLoading } = useQuery({
-    queryKey: ['assessment-questions', cohort],
-    queryFn: () => assessmentService.getQuestions(cohort!),
-    enabled: !!cohort,
-    staleTime: 5 * 60_000,
-  });
-  const questions = useMemo<QuestionItem[]>(
-    () => (backendQuestions ?? []).map(toQuestionItem),
-    [backendQuestions]
-  );
-  const totalQuestions = questions.length;
-  const currentQuestion = questions[currentQuestionIndex];
-
   // Start or resume the student's attempt; its saved answers prefill the form.
   const {
     data: attempt,
@@ -217,13 +202,32 @@ export const AssessmentFormPage: React.FC = () => {
     isError: isAttemptError,
     error: attemptError,
   } = useQuery({
-    queryKey: ['assessment-attempt', me?.id, cohort],
-    queryFn: () => assessmentService.startAttempt(me!.id, cohort!),
-    enabled: !!me?.id && !!cohort,
+    queryKey: ['assessment-attempt', me?.id],
+    queryFn: () => assessmentService.startAttempt(me!.id),
+    enabled: !!me?.id,
     staleTime: 60_000,
     retry: false,
   });
   const attemptId = attempt?.id;
+
+  // The attempt carries the question bank the backend resolved for this student (stream-specific
+  // for Class 11/12, e.g. CLASS_11_12_COMMERCE) — the student cohort code alone isn't a bank.
+  const bankCohort = attempt?.cohort;
+
+  // Authoritative question bank from the backend, mapped into the wizard shape.
+  const { data: backendQuestions, isLoading: isQuestionsLoading } = useQuery({
+    queryKey: ['assessment-questions', bankCohort],
+    queryFn: () => assessmentService.getQuestions(bankCohort!),
+    enabled: !!bankCohort,
+    staleTime: 5 * 60_000,
+  });
+
+  const questions = useMemo<QuestionItem[]>(
+    () => (backendQuestions ?? []).map(toQuestionItem),
+    [backendQuestions]
+  );
+  const totalQuestions = questions.length;
+  const currentQuestion = questions[currentQuestionIndex];
 
   // Answers keyed by fieldKey. Likert = number 1–5; MCQ = the option letter.
   const [answers, setAnswers] = useState<Record<string, number | string>>({});

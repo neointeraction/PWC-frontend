@@ -504,6 +504,7 @@ export const StudentFormChartPage: React.FC = () => {
           {activeStep === 4 && (
             <Step4SectionD
               isSenior={isSenior}
+              studentId={studentId}
               data={formData.sectionD}
               onChangeIndicator={(code, updated) =>
                 setFormData(prev => ({

@@ -4,7 +4,6 @@ import { RiAlertLine } from 'react-icons/ri';
 import { CounsellorFormChartData, ReliabilityCardData, MirrorPairSummaryItem } from '@/mocks/studentFormChart.mock';
 import { Badge } from '@/components/Badge';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { cohortsService } from '@/services/cohorts.service';
 import { assessmentService } from '@/services/assessment.service';
 import { SynthesisNotesPanel } from './SynthesisNotesPanel';
 import {
@@ -32,6 +31,7 @@ interface Step4SectionDProps {
   onRevertMirrorPair?: (questionCode: string) => void;
   mirrorPairActionPending?: boolean;
   isSenior?: boolean;
+  studentId?: string;
 }
 
 const SEVERITY_BADGE_VARIANT: Record<MirrorPairSummaryItem['severity'], 'success' | 'default' | 'warning' | 'danger'> = {
@@ -146,6 +146,7 @@ export const Step4SectionD: React.FC<Step4SectionDProps> = ({
   onAmendMirrorPair,
   mirrorPairActionPending,
   isSenior = false,
+  studentId,
 }) => {
   const strongPairs = data.mirrorPairs.filter(p => p.severity === 'strong');
   const flaggedCount = strongPairs.filter(p => p.flagged).length;
@@ -154,20 +155,12 @@ export const Step4SectionD: React.FC<Step4SectionDProps> = ({
   const visiblePairs = data.mirrorPairs.filter(p => p.severity === 'mild' || p.severity === 'strong');
 
   // Mirror-pair codes (e.g. "Q33") only ever come back from the RVS scoring result —
-  // the full question wording lives in the assessment question bank, keyed by cohort.
-  // There's currently a single system-wide active cohort (see backend
-  // students.service.ts getStudentByUserId), so the first entry from /cohorts is it.
-  const { data: cohorts } = useQuery({
-    queryKey: ['cohorts'],
-    queryFn: cohortsService.list,
-    staleTime: Infinity,
-  });
-  const cohortCode = cohorts?.[0]?.code;
-
+  // the full question wording lives in the assessment question bank the student was
+  // assessed on (stream-specific for Class 11/12), so resolve it from the student.
   const { data: questionBank } = useQuery({
-    queryKey: ['assessment-question-bank', cohortCode],
-    queryFn: () => assessmentService.getQuestions(cohortCode!),
-    enabled: !!cohortCode,
+    queryKey: ['assessment-student-bank', studentId],
+    queryFn: () => assessmentService.getStudentBank(studentId!),
+    enabled: !!studentId,
     staleTime: Infinity,
   });
 
