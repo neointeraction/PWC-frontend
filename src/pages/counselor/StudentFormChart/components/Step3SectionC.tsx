@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RiAddLine, RiDeleteBinLine } from 'react-icons/ri';
 import {
@@ -738,6 +738,12 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
     new Set(targetRoleRows.filter(r => !r.isManualEntry && r.roleId).map(r => r.roleId as string))
   ).sort();
 
+  // Roles whose suggestions have already been merged in. A role is only auto-filled
+  // ONCE (when it first becomes active); after that the counsellor's deletions stay
+  // deleted — a refetch or an unrelated role change never resurrects them. Seeded from
+  // existing auto rows on first run so a reloaded chart doesn't re-suggest.
+  const syncedRoleIdsRef = useRef<Set<string> | null>(null);
+
   const { data: linkedCareerDetails } = useQuery({
     queryKey: ['career-linked-details', activeTargetRoleIds.join(',')],
     queryFn: () => Promise.all(activeTargetRoleIds.map(id => careerService.getById(id))),
@@ -746,6 +752,17 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
   });
 
   useEffect(() => {
+    if (syncedRoleIdsRef.current === null) {
+      syncedRoleIdsRef.current = new Set(
+        [...collegesRows, ...entranceExamRows].map(r => r.sourceRoleId).filter((x): x is string => !!x)
+      );
+    }
+    const synced = syncedRoleIdsRef.current;
+    // Forget roles that were removed, so re-adding one suggests afresh.
+    synced.forEach(id => {
+      if (!activeTargetRoleIds.includes(id)) synced.delete(id);
+    });
+
     if (activeTargetRoleIds.length === 0) {
       const keptColleges = collegesRows.filter(r => !r.sourceRoleId);
       const keptExams = entranceExamRows.filter(r => !r.sourceRoleId);
@@ -766,7 +783,10 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
     const suggestedExams: EntranceExamItem[] = [];
     const seenExams = new Set<string>();
 
+    const newRoleIds = activeTargetRoleIds.filter(id => !synced.has(id));
+
     activeTargetRoleIds.forEach((roleId, idx) => {
+      if (!newRoleIds.includes(roleId)) return;
       const detail = linkedCareerDetails[idx];
       if (!detail) return;
       detail.institutions.forEach(inst => {
@@ -804,19 +824,24 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
       });
     });
 
-    const priorityColleges = collegesRows.filter(r => !r.sourceRoleId);
+    // Keep manual rows plus existing auto rows of roles that are still active
+    // (rows of removed roles drop out); only brand-new roles contribute suggestions.
+    const isKept = (r: { sourceRoleId?: string }) => !r.sourceRoleId || activeTargetRoleIds.includes(r.sourceRoleId);
+    const priorityColleges = collegesRows.filter(isKept);
     const priorityCollegeNames = new Set(priorityColleges.map(r => r.collegeName.toLowerCase()));
     const nextColleges = [
       ...priorityColleges,
       ...suggestedColleges.filter(r => !priorityCollegeNames.has(r.collegeName.toLowerCase())),
     ].slice(0, MAX_ROWS.colleges);
 
-    const priorityExams = entranceExamRows.filter(r => !r.sourceRoleId);
+    const priorityExams = entranceExamRows.filter(isKept);
     const priorityExamNames = new Set(priorityExams.map(r => r.fullName.toLowerCase()));
     const nextExams = [
       ...priorityExams,
       ...suggestedExams.filter(r => !priorityExamNames.has(r.fullName.toLowerCase())),
     ].slice(0, MAX_ROWS.entranceExam);
+
+    newRoleIds.forEach(id => synced.add(id));
 
     const collegesChanged = !sameIds(nextColleges, collegesRows);
     const examsChanged = !sameIds(nextExams, entranceExamRows);
@@ -845,7 +870,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
       </SectionBlock>
 
       <SynthesisNotesPanel
-        title="Counsellor Synthesis Notes"
+        title="Counsellor Synthesis Notes ~ Where we see You Thriving"
         rows={isSenior ? seniorSynthesisRowsPreDef : synthesisRowsPreDef}
         notes={data.synthesisNotesPre}
         onChangeNote={onChangeNotesPre}
@@ -1171,13 +1196,13 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
         {isSenior ? (
           <>
             <SynthesisNotesPanel
-              title="Counsellor Synthesis Notes — Current Stream Alignment"
+              title="Counsellor Synthesis Notes ~ What to Keep in Mind — Current Stream Alignment"
               rows={seniorStreamAlignmentRowsDef}
               notes={data.synthesisNotesE}
               onChangeNote={onChangeNotesE}
             />
             <SynthesisNotesPanel
-              title="Counsellor Synthesis Notes — Graduation"
+              title="Counsellor Synthesis Notes ~ What to Keep in Mind — Graduation"
               rows={seniorGraduationRowsDef}
               notes={data.synthesisNotesE}
               onChangeNote={onChangeNotesE}
@@ -1185,7 +1210,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
           </>
         ) : (
           <SynthesisNotesPanel
-            title="Counsellor Synthesis Notes"
+            title="Counsellor Synthesis Notes ~ What to Keep in Mind"
             rows={synthesisRowsEDef}
             notes={data.synthesisNotesE}
             onChangeNote={onChangeNotesE}
