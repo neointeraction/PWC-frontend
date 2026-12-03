@@ -93,7 +93,7 @@ interface ApiFormSubmission {
 }
 
 interface SaveFormInput {
-  cohort: string;
+  cohort?: string;
   version?: number;
   answers: FormAnswerItem[];
 }
@@ -109,9 +109,14 @@ const mapSubmission = (data: ApiFormSubmission): FormSubmission => ({
 
 export const formsService = {
   // GET /api/v1/forms/{formType}?cohort=&version= — the template with ordered questions.
-  getTemplate: async (formType: FormType, cohort: string, version?: number): Promise<FormTemplate> => {
+  getTemplate: async (
+    formType: FormType,
+    cohort?: string,
+    version?: number,
+    studentId?: string
+  ): Promise<FormTemplate> => {
     const { data } = await apiClient.get<FormTemplate>(`/forms/${formType}`, {
-      params: { cohort, version },
+      params: { cohort, version, studentId },
     });
     return data;
   },
@@ -121,7 +126,7 @@ export const formsService = {
   getSubmission: async (
     formType: FormType,
     studentId: string,
-    cohort: string,
+    cohort?: string,
     version?: number
   ): Promise<FormSubmission | null> => {
     try {

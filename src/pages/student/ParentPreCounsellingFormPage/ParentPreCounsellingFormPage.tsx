@@ -90,9 +90,9 @@ import {
 // project-window gated (403 once the student's project has closed/expired).
 // ─────────────────────────────────────────────────────────────
 
-// No public endpoint exists yet to look up a student's cohort from an unauthenticated
-// parent link, and the org currently runs a single cohort — see CLAUDE.md.
-const COHORT = 'CLASS_9_10';
+// The cohort (CLASS_9_10 / CLASS_11_12) isn't sent: the backend derives it from the
+// student's class — via `studentId` for the template fetch and the route's :studentId
+// for reads/writes — so a Class 11/12 parent gets (and submits) the matching form.
 
 // ---- Interim special-case for Q1/Q2 (strong/struggling subject + reason) ----
 // The backend's MATRIX seed for these two questions only has 3 plain subject-name fields
@@ -232,15 +232,16 @@ export const ParentPreCounsellingFormPage: React.FC = () => {
   const { studentId } = useParams<{ studentId: string }>();
 
   const { data: template, isLoading: isTemplateLoading } = useQuery({
-    queryKey: ['form-template', 'PRE_COUNSELLING_PARENT', COHORT],
-    queryFn: () => formsService.getTemplate('PRE_COUNSELLING_PARENT', COHORT),
+    queryKey: ['form-template', 'PRE_COUNSELLING_PARENT', studentId],
+    queryFn: () => formsService.getTemplate('PRE_COUNSELLING_PARENT', undefined, undefined, studentId),
+    enabled: !!studentId,
     staleTime: 5 * 60_000,
   });
 
   // Load any existing draft/submission so the form prefills what was saved before.
   const { data: existingSubmission } = useQuery({
-    queryKey: ['form-submission', 'PRE_COUNSELLING_PARENT', studentId, COHORT],
-    queryFn: () => formsService.getSubmission('PRE_COUNSELLING_PARENT', studentId!, COHORT),
+    queryKey: ['form-submission', 'PRE_COUNSELLING_PARENT', studentId],
+    queryFn: () => formsService.getSubmission('PRE_COUNSELLING_PARENT', studentId!),
     enabled: !!studentId,
     staleTime: 30_000,
   });
@@ -349,12 +350,11 @@ export const ParentPreCounsellingFormPage: React.FC = () => {
   const saveDraftMutation = useMutation({
     mutationFn: () =>
       formsService.saveDraft('PRE_COUNSELLING_PARENT', studentId!, {
-        cohort: COHORT,
         answers: buildAnswers(),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ['form-submission', 'PRE_COUNSELLING_PARENT', studentId, COHORT],
+        queryKey: ['form-submission', 'PRE_COUNSELLING_PARENT', studentId],
       });
     },
     onError: (err: unknown) => {
@@ -417,7 +417,6 @@ export const ParentPreCounsellingFormPage: React.FC = () => {
   const submitMutation = useMutation({
     mutationFn: () =>
       formsService.submitForm('PRE_COUNSELLING_PARENT', studentId!, {
-        cohort: COHORT,
         answers: buildAnswers(),
       }),
     onSuccess: () => {
