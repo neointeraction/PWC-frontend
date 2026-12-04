@@ -134,7 +134,9 @@ export const StudentCareerIkigaiReportPage: React.FC = () => {
     enabled: !!studentId,
   });
   // Synthesis notes plus the Career DNA box (as C1–C5) — same set the PDF prints.
-  const reportNotes = getReportNotes(counsellorChart);
+  // Students don't see the counsellor notes on screen — they only appear in the PDF
+  // (PrintReportContent reads counsellorChart directly, so it is unaffected).
+  const reportNotes = isStudent ? {} : getReportNotes(counsellorChart);
 
   // Static reference data for the SCRI band shown in "My Career Confidence Meter" —
   // same source the counsellor chart's Step6SCRI uses, keyed by band number.

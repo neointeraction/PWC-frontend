@@ -26,6 +26,7 @@ import {
 } from '@/constants/academicStreams';
 import { Tooltip } from '@/components/Tooltip';
 import { SuccessModal } from '@/components/SuccessModal';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ROUTES } from '@/constants';
 import { useToast, useCurrentStudent } from '@/hooks';
 import { studentService, StudentSelfUpdate } from '@/services/student.service';
@@ -129,6 +130,7 @@ export const StudentProfileFormPage: React.FC = () => {
   const selectedStream = watch('stream') as AcademicStream | '';
 
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [pendingData, setPendingData] = useState<StudentProfileFormData | null>(null);
 
   // Prefill from the logged-in student's real record once it loads.
   useEffect(() => {
@@ -186,6 +188,15 @@ export const StudentProfileFormPage: React.FC = () => {
     },
   });
 
+  // The profile is one-time: once it has been submitted (status moved past DRAFT) it can't
+  // be edited again, so send the student back to the portal. Skipped while a submission is
+  // in flight / the success modal is showing so the confirmation isn't cut short.
+  useEffect(() => {
+    if (!me || me.workflowStatus === 'DRAFT') return;
+    if (submitMutation.isPending || isSuccessModalOpen) return;
+    navigate(ROUTES.STUDENT_PORTAL, { replace: true });
+  }, [me, submitMutation.isPending, isSuccessModalOpen, navigate]);
+
   // Map the form fields to the whitelisted self-service payload PATCH /students/me accepts.
   // Note: there's no fatherEmail column — fatherEmail is required (it's what the
   // Pre-Counselling form is actually sent to) so it's the one saved as parentEmail, and
@@ -228,6 +239,14 @@ export const StudentProfileFormPage: React.FC = () => {
         return;
       }
     }
+    // Validation passed — ask the student to confirm before actually submitting.
+    setPendingData(data);
+  };
+
+  const handleConfirmSubmit = () => {
+    const data = pendingData;
+    if (!data) return;
+    setPendingData(null);
     if (!me?.id) {
       // No student record resolved yet — fall back so the page still completes.
       localStorage.setItem('pwc_student_profile_completed', 'true');
@@ -531,6 +550,16 @@ export const StudentProfileFormPage: React.FC = () => {
           </FormFooterActions>
         </SingleUnifiedCard>
       </form>
+
+      <ConfirmDialog
+        isOpen={!!pendingData}
+        onClose={() => setPendingData(null)}
+        onConfirm={handleConfirmSubmit}
+        title="Submit Profile Details?"
+        description="Please review your details before submitting. Once submitted, these details cannot be changed later."
+        confirmLabel="Yes, Submit"
+        cancelLabel="Review Again"
+      />
 
       {/* Submission Success Modal with Animated Icon Treatment */}
       <SuccessModal
