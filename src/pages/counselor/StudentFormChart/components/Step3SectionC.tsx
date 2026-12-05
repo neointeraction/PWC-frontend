@@ -870,7 +870,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
       </SectionBlock>
 
       <SynthesisNotesPanel
-        title="Counsellor Synthesis Notes ~ Where we see You Thriving"
+        title="Counsellor Notes ~ Where we see You Thriving"
         rows={isSenior ? seniorSynthesisRowsPreDef : synthesisRowsPreDef}
         notes={data.synthesisNotesPre}
         onChangeNote={onChangeNotesPre}
@@ -962,10 +962,10 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
         <StreamFitTableContainer>
           <StreamFitTableHeaderRow style={{ gridTemplateColumns: streamGrid }}>
             <StreamFitTableHeaderCell>Main Stream</StreamFitTableHeaderCell>
-            <StreamFitTableHeaderCell>Sub-Streams</StreamFitTableHeaderCell>
-            <StreamFitTableHeaderCell>Core Subjects Usually Offered</StreamFitTableHeaderCell>
+            <StreamFitTableHeaderCell>{isSenior ? 'Sub-Stream' : 'Sub-Streams'}</StreamFitTableHeaderCell>
+            <StreamFitTableHeaderCell>{isSenior ? 'Core Subjects Offered' : 'Core Subjects Usually Offered'}</StreamFitTableHeaderCell>
             <StreamFitTableHeaderCell>Optional / Elective Subjects</StreamFitTableHeaderCell>
-            <StreamFitTableHeaderCell>Fit Score</StreamFitTableHeaderCell>
+            <StreamFitTableHeaderCell>{isSenior ? 'Grading' : 'Fit Score'}</StreamFitTableHeaderCell>
             <StreamFitTableHeaderCell>Level Meaning</StreamFitTableHeaderCell>
             {!isSenior && (
               <StreamFitTableHeaderCell>Student Friendly Explanation</StreamFitTableHeaderCell>
@@ -1196,13 +1196,13 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
         {isSenior ? (
           <>
             <SynthesisNotesPanel
-              title="Counsellor Synthesis Notes ~ What to Keep in Mind — Current Stream Alignment"
+              title="Counsellor Notes ~ What to Keep in Mind — Current Stream Alignment"
               rows={seniorStreamAlignmentRowsDef}
               notes={data.synthesisNotesE}
               onChangeNote={onChangeNotesE}
             />
             <SynthesisNotesPanel
-              title="Counsellor Synthesis Notes ~ What to Keep in Mind — Graduation"
+              title="Counsellor Notes ~ What to Keep in Mind — Graduation"
               rows={seniorGraduationRowsDef}
               notes={data.synthesisNotesE}
               onChangeNote={onChangeNotesE}
@@ -1210,7 +1210,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
           </>
         ) : (
           <SynthesisNotesPanel
-            title="Counsellor Synthesis Notes ~ What to Keep in Mind"
+            title="Counsellor Notes ~ What to Keep in Mind"
             rows={synthesisRowsEDef}
             notes={data.synthesisNotesE}
             onChangeNote={onChangeNotesE}

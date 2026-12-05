@@ -1,11 +1,12 @@
 import React from 'react';
 import dayjs from 'dayjs';
 import styled from 'styled-components';
-import { RiCalendarLine, RiExternalLinkLine } from 'react-icons/ri';
+import { RiCalendarLine } from 'react-icons/ri';
 import { Modal } from '@/components/Modal';
 import { Button } from '@/components/Button';
 import { CareerNewsItem } from '@/mocks/careerNews.mock';
-import { getLinkHost, getLinkKind, LINK_META } from './newsLink';
+import { getLinkKind, LINK_META } from './newsLink';
+import { sanitizeHtml } from '@/utils/richText';
 
 const Banner = styled.div`
   position: relative;
@@ -39,29 +40,15 @@ const Heading = styled.h2`
   color: ${({ theme }) => theme.colors.text};
 `;
 
-const Description = styled.p`
+const Description = styled.div`
   margin: 0;
   font-size: 15px;
   line-height: 1.75;
   white-space: pre-line;
-  color: ${({ theme }) => theme.colors.textSecondary};
-`;
 
-const SourceCard = styled.a`
-  margin-top: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px dashed ${({ theme }) => theme.colors.primary};
-  border-radius: 6px;
-  background: ${({ theme }) => theme.colors.primaryLight};
-  color: ${({ theme }) => theme.colors.primary};
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-  word-break: break-all;
+  ul, ol { margin: 6px 0; padding-left: 22px; white-space: normal; }
+  a { color: ${({ theme }) => theme.colors.primary}; }
+  color: ${({ theme }) => theme.colors.textSecondary};
 `;
 
 interface NewsDetailModalProps {
@@ -73,6 +60,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, onClose 
   if (!item) return null;
   const kind = getLinkKind(item.link);
   const meta = LINK_META[kind];
+  const hasLink = Boolean(item.link?.trim());
   const open = () => window.open(item.link, '_blank', 'noopener,noreferrer');
 
   return (
@@ -85,9 +73,11 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, onClose 
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
-          <Button leftIcon={meta.icon} onClick={open}>
-            {meta.cta}
-          </Button>
+          {hasLink && (
+            <Button leftIcon={meta.icon} onClick={open}>
+              {meta.cta}
+            </Button>
+          )}
         </div>
       }
     >
@@ -98,13 +88,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, onClose 
         <RiCalendarLine size={14} /> {dayjs(item.postedAt).format('DD MMMM YYYY')}
       </Meta>
       <Heading>{item.heading}</Heading>
-      <Description>{item.description}</Description>
-      <SourceCard href={item.link} target="_blank" rel="noopener noreferrer">
-        <span>
-          {meta.badge} · {getLinkHost(item.link)}
-        </span>
-        <RiExternalLinkLine size={16} />
-      </SourceCard>
+      <Description dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.description) }} />
     </Modal>
   );
 };

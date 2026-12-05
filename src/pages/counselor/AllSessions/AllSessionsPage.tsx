@@ -529,6 +529,7 @@ export const AllSessionsPage: React.FC = () => {
         isOpen={isAvailabilityOpen}
         onClose={() => setIsAvailabilityOpen(false)}
         projectName={selectedProject?.instituteName || selectedProject?.name || ''}
+        ownCounsellorCode={me?.counsellorCode}
         onSave={handleAvailabilitySave}
         isSaving={availabilityMutation.isPending}
       />

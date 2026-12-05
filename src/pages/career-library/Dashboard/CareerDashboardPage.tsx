@@ -24,6 +24,7 @@ import { getApiErrorMessage } from '@/utils';
 import { CareerNewsItem } from '@/mocks/careerNews.mock';
 import { useToast } from '@/hooks';
 import { getLinkHost, getLinkKind, LINK_META } from './newsLink';
+import { htmlToText } from '@/utils/richText';
 import { AddNewsModal } from './AddNewsModal';
 import { NewsDetailModal } from './NewsDetailModal';
 import {
@@ -119,7 +120,7 @@ export const CareerDashboardPage: React.FC = () => {
     const q = search.trim().toLowerCase();
     if (!q) return sorted;
     return sorted.filter(
-      n => n.heading.toLowerCase().includes(q) || n.description.toLowerCase().includes(q)
+      n => n.heading.toLowerCase().includes(q) || htmlToText(n.description).toLowerCase().includes(q)
     );
   }, [sorted, search]);
 
@@ -233,10 +234,12 @@ export const CareerDashboardPage: React.FC = () => {
             <FeaturedCard>
               <FeaturedImageWrap>
                 <img src={featured.imageUrl} alt="" />
-                <KindBadge>
-                  {LINK_META[getLinkKind(featured.link)].icon}
-                  {LINK_META[getLinkKind(featured.link)].badge}
-                </KindBadge>
+                {getLinkKind(featured.link) !== 'article' && (
+                  <KindBadge>
+                    {LINK_META[getLinkKind(featured.link)].icon}
+                    {LINK_META[getLinkKind(featured.link)].badge}
+                  </KindBadge>
+                )}
               </FeaturedImageWrap>
               <FeaturedBody>
                 <PillRow>
@@ -248,7 +251,7 @@ export const CareerDashboardPage: React.FC = () => {
                   </DateText>
                 </PillRow>
                 <FeaturedHeading>{featured.heading}</FeaturedHeading>
-                <FeaturedDescription>{featured.description}</FeaturedDescription>
+                <FeaturedDescription>{htmlToText(featured.description)}</FeaturedDescription>
                 {renderCta(featured)}
               </FeaturedBody>
               {canManage && (
@@ -273,20 +276,22 @@ export const CareerDashboardPage: React.FC = () => {
                   <NewsRow key={item.id} $index={index} onClick={() => setViewing(item)}>
                     <RowImageWrap>
                       <img src={item.imageUrl} alt="" loading="lazy" />
-                      <KindBadge>
-                        {LINK_META[getLinkKind(item.link)].icon}
-                        {LINK_META[getLinkKind(item.link)].badge}
-                      </KindBadge>
+                      {getLinkKind(item.link) !== 'article' && (
+                        <KindBadge>
+                          {LINK_META[getLinkKind(item.link)].icon}
+                          {LINK_META[getLinkKind(item.link)].badge}
+                        </KindBadge>
+                      )}
                     </RowImageWrap>
                     <RowBody>
                       <DateText>
                         <RiCalendarLine size={14} /> {formatDate(item.postedAt)}
                       </DateText>
                       <RowHeading>{item.heading}</RowHeading>
-                      <RowDescription>{item.description}</RowDescription>
+                      <RowDescription>{htmlToText(item.description)}</RowDescription>
                       <RowFooter>
                         {renderCta(item)}
-                        <HostText>{getLinkHost(item.link)}</HostText>
+                        {item.link && <HostText>{getLinkHost(item.link)}</HostText>}
                       </RowFooter>
                     </RowBody>
 

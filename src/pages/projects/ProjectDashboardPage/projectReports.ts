@@ -241,7 +241,7 @@ export const buildCounselorChartReport = async (
     // counsellor fills this in outside the system today.
     row.push('—', '—', '—', '—', '—', '—', '—', '—', '—');
 
-    // Counsellor-assigned tasks (Section E) — titles only, one cell per portfolio category.
+    // Counsellor-assigned tasks (Section E) — title and description, one cell per portfolio category.
     const tasks = formData?.sectionE.roadmapGrid.tasks;
     // An unset category falls back to the first one in its block, as the chart's dropdown does.
     const allTasks = [
@@ -251,7 +251,13 @@ export const buildCounselorChartReport = async (
     TASK_EXPORT_CATEGORIES.forEach(c => {
       const titles = allTasks
         .filter(t => t.category === c.id && t.title.trim())
-        .map(t => t.title.trim());
+        .map(t => {
+          const title = t.title.trim();
+          const lines = t.actionPlan.split('\n');
+          // The chart's task box is one text field: first line = title, the rest = description.
+          const description = (lines[0].trim() === title ? lines.slice(1) : lines).join(' ').trim();
+          return description ? `${title} — ${description}` : title;
+        });
       row.push(titles.length ? titles.join('\n') : '—');
     });
 

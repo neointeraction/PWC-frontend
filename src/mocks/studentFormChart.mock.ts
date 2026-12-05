@@ -222,10 +222,11 @@ export interface RoadmapGridData {
 }
 
 // Class 11/12 roadmap (per the counsellor form chart): three phases (Class 11, Class 12,
-// After Class 12), each with the same four fields. An entry is a RoadmapTask tagged with its `cell`.
+// After Class 12), each with the same five fields. An entry is a RoadmapTask tagged with its `cell`.
 const ROADMAP_FIELDS = [
   { suffix: 'Skills', label: 'Skills to Build' },
-  { suffix: 'Activities', label: 'Activities / Exams' },
+  { suffix: 'Activities', label: 'Activities' },
+  { suffix: 'Habits', label: 'Habits' },
   { suffix: 'Exams', label: 'Entrance Exams to Watch' },
   { suffix: 'NextStep', label: 'Immediate Next Step' },
 ] as const;

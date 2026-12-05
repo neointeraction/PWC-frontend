@@ -483,7 +483,9 @@ export const StudentPortalPage: React.FC = () => {
           <BannerSubtitle>
             <RiGraduationCapLine size={16} />{' '}
             {me?.division?.className
-              ? `${me.division.className}${me.division.name ? ` - ${me.division.name}` : ''}`
+              ? `${me.division.className}${me.division.name ? ` - ${me.division.name}` : ''}${
+                  me.stream && /^(11|12)/.test(me.division.className.trim()) ? ` · ${me.stream}` : ''
+                }`
               : 'Grade 11 - Science'}
             {me?.project?.name && (
               <BadgePill>

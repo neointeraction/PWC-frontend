@@ -312,7 +312,7 @@ export const Step6SCRI: React.FC<Step6SCRIProps> = ({
 
       {/* Synthesis Notes G1–G4 */}
       <SynthesisNotesPanel
-        title="Counsellor Synthesis Notes ~ Parting Notes"
+        title="Counsellor Notes ~ Parting Notes"
         rows={isSenior ? seniorSynthesisRowsGDef : synthesisRowsGDef}
         notes={synthesisNotes}
         onChangeNote={onChangeNotes}

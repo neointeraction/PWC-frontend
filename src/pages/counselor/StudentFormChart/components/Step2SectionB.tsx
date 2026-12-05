@@ -277,7 +277,7 @@ export const Step2SectionB: React.FC<Step2SectionBProps> = ({
       </SectionBlock>
 
       <SynthesisNotesPanel
-        title="Counsellor Synthesis Notes ~ Your Strengths in Action"
+        title="Counsellor Notes ~ Your Strengths in Action"
         rows={isSenior ? seniorSynthesisRowsPreDef : synthesisRowsPreDef}
         notes={data.synthesisNotesPre}
         onChangeNote={onChangeNotesPre}
@@ -369,7 +369,7 @@ export const Step2SectionB: React.FC<Step2SectionBProps> = ({
 
       {/* Career DNA Narrative Block */}
       <SynthesisNotesPanel
-        title="Counsellor Synthesis Notes ~ What Stood Out About You"
+        title="Counsellor Notes ~ What Stood Out About You"
         rows={isSenior ? seniorDnaRowsDef : dnaRowsDef}
         notes={data.careerDnaNarrative as any}
         onChangeNote={(code, value) => onChangeDna(code as any, value)}

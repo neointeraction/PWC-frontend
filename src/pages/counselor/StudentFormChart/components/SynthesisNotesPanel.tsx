@@ -26,7 +26,7 @@ interface SynthesisNotesPanelProps {
 }
 
 export const SynthesisNotesPanel: React.FC<SynthesisNotesPanelProps> = ({
-  title = 'Counsellor Synthesis Notes',
+  title = 'Counsellor Notes',
   rows,
   notes,
   onChangeNote,

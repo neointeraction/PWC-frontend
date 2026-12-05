@@ -592,12 +592,12 @@ const STRENGTH_TRAIT_LABELS: Record<string, { layerTrait: string; quality: strin
 };
 
 // Display order = trait-layer order from the Traits reference (RIASEC → Big Five →
-// Aptitude → Cognitive & Decision), so student and parent columns line up for comparison.
+// Cognitive & Decision → Aptitude), so student and parent columns line up for comparison.
 const STRENGTH_KEY_ORDER = [
   'handson', 'analysis', 'creative', 'teamwork', 'persuasion', 'organising',
   'original_ideas', 'memory', 'speaking', 'empathy', 'sports',
-  'maths_logic', 'writing', 'patterns', 'spatial',
   'digital', 'risk_comfort', 'initiative',
+  'maths_logic', 'writing', 'patterns', 'spatial',
 ];
 const strengthOrder = (key: string): number => {
   const i = STRENGTH_KEY_ORDER.indexOf(key);
@@ -889,7 +889,8 @@ export const mapChartToFormData = (
   );
   const streamFitTable: StreamFitItem[] = (
     chart.counsellor.streamFitTable ??
-    (report?.streamFit.top3 ?? []).map((sf, i) => ({
+    // Class 11/12 scores only the student's existing stream; Class 9/10 lists the top matches.
+    (report?.streamFit.current ? [report.streamFit.current] : (report?.streamFit.top3 ?? [])).map((sf, i) => ({
       id: `sf-${i}`,
       mainStream: sf.mainStream,
       subStream: sf.subStream,

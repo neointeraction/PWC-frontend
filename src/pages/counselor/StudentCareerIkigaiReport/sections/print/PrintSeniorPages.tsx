@@ -244,7 +244,7 @@ export const PrintSeniorBlueprintPage: React.FC<
               </tr>
             </thead>
             <tbody>
-              {[0, 1, 2, 3].map(i => (
+              {[0, 1, 2, 3, 4].map(i => (
                 <tr key={i}>
                   {columns.map(col => {
                     const { cell, label } = col.cells[i];

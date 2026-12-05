@@ -623,7 +623,7 @@ export const StudentFormChartPage: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 {!isReadOnly && (
                   <Button
-                    variant="secondary"
+                    variant="primary"
                     onClick={handleSaveChanges}
                     isLoading={saveMutation.isPending}
                   >
@@ -644,7 +644,7 @@ export const StudentFormChartPage: React.FC = () => {
               </Button>
             ) : !isSession2Completed ? (
               <Button
-                variant="secondary"
+                variant="primary"
                 onClick={handleSaveChanges}
                 isLoading={saveMutation.isPending}
               >

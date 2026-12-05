@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
-import { RiCloseLine, RiSave3Line } from 'react-icons/ri';
+import { RiSave3Line } from 'react-icons/ri';
 import { Modal } from '@/components/Modal';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
@@ -37,42 +37,6 @@ const TextArea = styled.textarea`
   &:focus {
     outline: none;
     border-color: ${({ theme }) => theme.colors.primary};
-  }
-`;
-
-const TagBox = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-`;
-
-const TagChip = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 4px 3px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #5b21b6;
-  background: #f3e8ff;
-  border-radius: 999px;
-
-  button {
-    width: 18px;
-    height: 18px;
-    border: none;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: inherit;
-    background: transparent;
-    cursor: pointer;
-
-    &:hover {
-      background: #e9d5ff;
-    }
   }
 `;
 
@@ -127,7 +91,6 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
   onSave,
 }) => {
   const [draft, setDraft] = useState<Draft>(emptyDraft());
-  const [tagInput, setTagInput] = useState('');
   const [titleError, setTitleError] = useState('');
 
   useEffect(() => {
@@ -143,21 +106,12 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
             }
           : emptyDraft()
       );
-      setTagInput('');
       setTitleError('');
     }
   }, [isOpen, editing]);
 
-  // Counsellor-assigned entries: only status + completion month are the student's to edit.
+  // Counsellor-assigned entries additionally carry a status and a completion date.
   const locked = editing?.source === 'counsellor';
-
-  const addTag = () => {
-    const t = tagInput.trim().replace(/,$/, '');
-    if (t && !draft.tags.includes(t) && draft.tags.length < 6) {
-      setDraft(d => ({ ...d, tags: [...d.tags, t] }));
-    }
-    setTagInput('');
-  };
 
   const handleSave = () => {
     if (!draft.title.trim()) {
@@ -187,11 +141,10 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
     >
       <Body>
         <Input
-          label={`${category.singular} Name`}
+          label={['skills', 'activities', 'achievements'].includes(category.id) ? 'Task title' : 'Title'}
           placeholder={category.titlePlaceholder}
           value={draft.title}
           maxLength={80}
-          disabled={locked}
           error={titleError}
           onChange={e => {
             setDraft(d => ({ ...d, title: e.target.value }));
@@ -206,44 +159,9 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
             placeholder={category.descriptionPlaceholder}
             value={draft.description}
             maxLength={240}
-            disabled={locked}
             onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
           />
         </div>
-
-        {!category.compact && !locked && (
-          <div>
-            <Input
-              label="Tags"
-              placeholder="Type a tag and press Enter (e.g. Robotics)"
-              value={tagInput}
-              onChange={e => setTagInput(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ',') {
-                  e.preventDefault();
-                  addTag();
-                }
-              }}
-              onBlur={addTag}
-            />
-            {draft.tags.length > 0 && (
-              <TagBox>
-                {draft.tags.map(t => (
-                  <TagChip key={t}>
-                    {t}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${t}`}
-                      onClick={() => setDraft(d => ({ ...d, tags: d.tags.filter(x => x !== t) }))}
-                    >
-                      <RiCloseLine size={12} />
-                    </button>
-                  </TagChip>
-                ))}
-              </TagBox>
-            )}
-          </div>
-        )}
 
         {locked && (
           <div>

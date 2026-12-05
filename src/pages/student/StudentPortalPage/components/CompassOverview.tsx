@@ -19,12 +19,6 @@ import {
   RiTrophyFill,
   RiAddLine,
   RiCloseLine,
-  RiCodeSSlashLine,
-  RiRobot2Line,
-  RiLineChartLine,
-  RiShieldKeyholeLine,
-  RiFlaskLine,
-  RiCpuLine,
 } from 'react-icons/ri';
 import { ROUTES } from '@/constants';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -32,20 +26,12 @@ import { portfolioService, WishList, Portfolio } from '@/services/portfolio.serv
 import { reportsService, SummaryCareerCard } from '@/services/reports.service';
 import { useCurrentStudent, useToast } from '@/hooks';
 import { getApiErrorMessage } from '@/utils';
+import { roadmapColumnsFor } from '@/mocks/studentFormChart.mock';
+import { careerService } from '@/services/career.service';
 import { PORTFOLIO_CATEGORIES } from '@/pages/student/CareerPortfolioPage/portfolioConfig';
 
 // UI mockup — kREATE Compass summary shown on the student dashboard once the report is
 // complete. Pulls from the report mock; Wish List + portfolio counts live in a local store.
-
-// Icons are decorative and assigned by the card's position in the top-6 list.
-const CAREER_ICON_LIST: React.ReactNode[] = [
-  <RiCodeSSlashLine size={26} />,
-  <RiRobot2Line size={26} />,
-  <RiLineChartLine size={26} />,
-  <RiShieldKeyholeLine size={26} />,
-  <RiFlaskLine size={26} />,
-  <RiCpuLine size={26} />,
-];
 
 const WHO_AM_I = [
   {
@@ -253,18 +239,6 @@ const CareerHead = styled.div`
   align-items: center;
 `;
 
-const CareerIcon = styled.div`
-  flex-shrink: 0;
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: linear-gradient(135deg, #4c1d95, #8b5cf6);
-`;
-
 const CareerRole = styled.div`
   font-size: 14px;
   font-weight: 700;
@@ -299,6 +273,21 @@ const EmptyWish = styled.div`
   background: #fdfaff;
 `;
 
+interface WishPick {
+  cluster: string;
+  industry: string;
+  domain: string;
+  role: string;
+}
+const EMPTY_PICK: WishPick = { cluster: '', industry: '', domain: '', role: '' };
+
+const TASK_CATEGORIES = ['skills', 'activities', 'achievements'];
+const SENIOR_COLORS = [
+  ['#6d28d9', '#f5f3ff'],
+  ['#2563eb', '#eff6ff'],
+  ['#16a34a', '#f0fdf4'],
+];
+
 const WishSelect = styled.select`
   width: 100%;
   padding: 8px 10px;
@@ -329,9 +318,9 @@ const SmallIconBtn = styled.button`
 
 /* Roadmap */
 
-const RoadmapCols = styled.div`
+const RoadmapCols = styled.div<{ $count: number }>`
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(${({ $count }) => $count}, minmax(0, 1fr));
   gap: 10px;
 
   @media (max-width: 640px) {
@@ -479,13 +468,11 @@ export const CompassOverview: React.FC = () => {
   const dps = summary?.championProfile?.dominantPersonalityStyle;
   const whoAmI = WHO_AM_I.map(t =>
     t.label === 'Career Style' && dcs
-      ? { ...t, title: dcs.style, text: dcs.description }
+      ? { ...t, title: dcs.style, text: dcs.explanation || dcs.description }
       : t.label === 'Personal Signature' && dps
-        ? { ...t, title: dps.style, text: dps.description }
+        ? { ...t, title: dps.style, text: dps.explanation || dps.description }
         : t
   );
-  const iconFor = (cardKey: string) =>
-    CAREER_ICON_LIST[careerCompass.findIndex(c => c.cardKey === cardKey)];
 
   const { data: portfolio } = useQuery({
     queryKey: ['student-portfolio'],
@@ -513,14 +500,81 @@ export const CompassOverview: React.FC = () => {
     wishMutation.mutate(next);
   };
 
+  // Class 11/12 show the chart's phases (Class 11 is skipped for Class 12 students).
+  const isSenior = /\b(11|12|XI|XII)\b/i.test(me?.division?.className ?? '');
+  const seniorColumns = roadmapColumnsFor(me?.division?.className);
   const directions = careerCompass.slice(0, 2);
-  const wishOptions = careerCompass.slice(2);
+
+  // Wish list can be any career in the library, picked cluster → industry → domain → role.
+  const { data: library = [] } = useQuery({
+    queryKey: ['career-library-all'],
+    queryFn: () => careerService.getJobRoles(),
+    staleTime: 5 * 60_000,
+  });
+  const cardKeyOf = (c: { industry: string; domain: string; jobRole: string }) =>
+    [c.industry, c.domain, c.jobRole].map(p => (p ?? '').trim().toLowerCase()).join('|');
+  const resolveWish = (key: string): SummaryCareerCard | undefined => {
+    if (!key) return undefined;
+    const top = careerCompass.find(c => c.cardKey === key);
+    if (top) return top;
+    const lib = library.find(c => cardKeyOf(c) === key);
+    return lib
+      ? { cardKey: key, role: lib.jobRole, cluster: lib.careerCluster, industry: lib.industry, domain: lib.domain, level: '' }
+      : undefined;
+  };
+  // Top matches carry their own level; any other career falls back to its domain's fit level.
+  const levelFor = (key: string) =>
+    careerCompass.find(c => c.cardKey === key)?.level ||
+    summary?.domainLevels?.[key.split('|').slice(0, 2).join('|')] ||
+    '';
+  const [picks, setPicks] = React.useState<[WishPick, WishPick]>([{ ...EMPTY_PICK }, { ...EMPTY_PICK }]);
+  const setPick = (slot: 0 | 1, level: keyof WishPick, value: string) =>
+    setPicks(prev => {
+      const next = [...prev] as [WishPick, WishPick];
+      const order: (keyof WishPick)[] = ['cluster', 'industry', 'domain', 'role'];
+      const cur = { ...next[slot], [level]: value };
+      order.slice(order.indexOf(level) + 1).forEach(k => (cur[k] = ''));
+      next[slot] = cur;
+      return next;
+    });
+  const pickOptions = (slot: 0 | 1, level: keyof WishPick): string[] => {
+    const p = picks[slot];
+    const rows = library.filter(
+      c =>
+        (level === 'cluster' || c.careerCluster === p.cluster) &&
+        (level === 'cluster' || level === 'industry' || c.industry === p.industry) &&
+        (level !== 'role' || c.domain === p.domain)
+    );
+    const vals = rows.map(c =>
+      level === 'cluster' ? c.careerCluster : level === 'industry' ? c.industry : level === 'domain' ? c.domain : c.jobRole
+    );
+    return Array.from(new Set(vals)).sort((a, b) => a.localeCompare(b));
+  };
+  const choosePick = (slot: 0 | 1, role: string) => {
+    const p = picks[slot];
+    const match = library.find(
+      c => c.careerCluster === p.cluster && c.industry === p.industry && c.domain === p.domain && c.jobRole === role
+    );
+    if (!match) return;
+    const key = cardKeyOf(match);
+    if (key === wishList[slot === 0 ? 1 : 0]) {
+      toast.error('Already on your wish list', 'Pick a different career for this slot.');
+      return;
+    }
+    setPick(slot, 'role', role);
+    setWish(slot, key);
+    setPicks(prev => {
+      const next = [...prev] as [WishPick, WishPick];
+      next[slot] = { ...EMPTY_PICK };
+      return next;
+    });
+  };
   // Counsellor-assigned items; anything the student has completed drops off the roadmap.
   const pending = items.filter(i => i.source === 'counsellor' && i.status !== 'completed');
   const roadmap = {
-    skillsToBuild: pending.filter(i => i.category === 'skills').map(i => i.title),
-    activitiesToJoin: pending.filter(i => i.category === 'activities').map(i => i.title),
-    habitsToDevelop: pending.filter(i => i.category === 'achievements').map(i => i.title),
+    skillsToBuild: pending.filter(i => i.category === 'skills').map(i => i.description || i.title),
+    activitiesToJoin: pending.filter(i => i.category === 'activities').map(i => i.description || i.title),
+    habitsToDevelop: pending.filter(i => i.category === 'achievements').map(i => i.description || i.title),
   };
 
   const renderCareerMeta = (c: SummaryCareerCard) => (
@@ -569,10 +623,9 @@ export const CompassOverview: React.FC = () => {
               <CareerCard key={c.cardKey}>
                 <CardTopRow>
                   <Tag>Direction 0{i + 1}</Tag>
-                  <Tag $tone="green">Fit: High</Tag>
+                  {c.level && <Tag $tone="green">{c.level}</Tag>}
                 </CardTopRow>
                 <CareerHead>
-                  <CareerIcon>{iconFor(c.cardKey)}</CareerIcon>
                   <CareerRole>{c.role}</CareerRole>
                 </CareerHead>
                 {renderCareerMeta(c)}
@@ -588,8 +641,7 @@ export const CompassOverview: React.FC = () => {
           </BlockTitleRow>
           <CardPair>
             {([0, 1] as const).map(slot => {
-              const selected = careerCompass.find(c => c.cardKey === wishList[slot]);
-              const taken = wishList[slot === 0 ? 1 : 0];
+              const selected = resolveWish(wishList[slot]);
               if (!selected) {
                 return (
                   <EmptyWish key={slot}>
@@ -597,20 +649,31 @@ export const CompassOverview: React.FC = () => {
                     <Muted>
                       <RiAddLine size={12} /> Pick a career to explore
                     </Muted>
-                    <WishSelect
-                      value=""
-                      onChange={e => setWish(slot, e.target.value)}
-                      aria-label={`Wish list ${slot + 1}`}
-                    >
-                      <option value="">Select a career…</option>
-                      {wishOptions
-                        .filter(o => o.cardKey !== taken)
-                        .map(o => (
-                          <option key={o.cardKey} value={o.cardKey}>
-                            {o.role}
+                    {(
+                      [
+                        ['cluster', 'Select cluster…', ''],
+                        ['industry', 'Select industry…', 'cluster'],
+                        ['domain', 'Select domain…', 'industry'],
+                        ['role', 'Select job role…', 'domain'],
+                      ] as [keyof WishPick, string, keyof WishPick | ''][]
+                    ).map(([level, label, parent]) => (
+                      <WishSelect
+                        key={level}
+                        value={picks[slot][level]}
+                        disabled={parent !== '' && !picks[slot][parent]}
+                        onChange={e =>
+                          level === 'role' ? choosePick(slot, e.target.value) : setPick(slot, level, e.target.value)
+                        }
+                        aria-label={`Wish list ${slot + 1} ${level}`}
+                      >
+                        <option value="">{label}</option>
+                        {pickOptions(slot, level).map(o => (
+                          <option key={o} value={o}>
+                            {o}
                           </option>
                         ))}
-                    </WishSelect>
+                      </WishSelect>
+                    ))}
                   </EmptyWish>
                 );
               }
@@ -618,6 +681,8 @@ export const CompassOverview: React.FC = () => {
                 <CareerCard key={slot}>
                   <CardTopRow>
                     <Tag>Wish List 0{slot + 1}</Tag>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    {levelFor(selected.cardKey) && <Tag $tone="green">{levelFor(selected.cardKey)}</Tag>}
                     <SmallIconBtn
                       type="button"
                       aria-label="Remove from wish list"
@@ -625,9 +690,9 @@ export const CompassOverview: React.FC = () => {
                     >
                       <RiCloseLine size={14} />
                     </SmallIconBtn>
+                    </span>
                   </CardTopRow>
                   <CareerHead>
-                    <CareerIcon>{iconFor(selected.cardKey)}</CareerIcon>
                     <CareerRole>{selected.role}</CareerRole>
                   </CareerHead>
                   {renderCareerMeta(selected)}
@@ -642,7 +707,35 @@ export const CompassOverview: React.FC = () => {
           <BlockTitle>
             <RiFocus3Line size={22} /> My Development Roadmap
           </BlockTitle>
-          <RoadmapCols>
+          {isSenior ? (
+            <RoadmapCols $count={seniorColumns.length}>
+              {seniorColumns.map((col, i) => (
+                <RoadmapCol key={col.key} $color={SENIOR_COLORS[i % 3][0]} $bg={SENIOR_COLORS[i % 3][1]}>
+                  <h4>{col.label}</h4>
+                  {col.cells.map(cell => {
+                    const titles = (summary?.roadmapTasks ?? []).filter(t => t.cell === cell.cell);
+                    return (
+                      <div key={cell.cell} style={{ marginBottom: 8 }}>
+                        <strong style={{ fontSize: 11 }}>{cell.label}</strong>
+                        {titles.length === 0 ? (
+                          <div style={{ fontSize: 12, opacity: 0.6 }}>—</div>
+                        ) : (
+                          <ul>
+                            {titles.map((t, k) => (
+                              <li key={k}>
+                                <RiCheckLine size={12} /> {TASK_CATEGORIES.includes(t.category ?? '') ? t.description || t.title : t.title}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </RoadmapCol>
+              ))}
+            </RoadmapCols>
+          ) : (
+          <RoadmapCols $count={3}>
             <RoadmapCol $color="#6d28d9" $bg="#f5f3ff">
               <h4>
                 <RiStackLine size={14} /> Skills to Build ({roadmap.skillsToBuild.length})
@@ -680,6 +773,7 @@ export const CompassOverview: React.FC = () => {
               </ul>
             </RoadmapCol>
           </RoadmapCols>
+          )}
         </Block>
 
         {/* Career portfolio */}
@@ -692,7 +786,9 @@ export const CompassOverview: React.FC = () => {
           </BlockTitleRow>
           <TileGrid>
             {PORTFOLIO_CATEGORIES.map(cat => {
-              const count = items.filter(i => i.category === cat.id).length;
+              const catItems = items.filter(i => i.category === cat.id);
+              const inProgress = catItems.filter(i => i.status === 'in_progress').length;
+              const completed = catItems.filter(i => i.status === 'completed').length;
               return (
                 <Tile
                   key={cat.id}
@@ -702,7 +798,7 @@ export const CompassOverview: React.FC = () => {
                   {cat.icon(22)}
                   <strong>{cat.label}</strong>
                   <span>
-                    {count} Added <RiArrowRightSLine size={12} style={{ verticalAlign: -2 }} />
+                    {inProgress} in progress, {completed} completed <RiArrowRightSLine size={12} style={{ verticalAlign: -2 }} />
                   </span>
                 </Tile>
               );

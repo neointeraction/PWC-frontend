@@ -61,8 +61,40 @@ const NOW_CELLS = [
   { category: 'activities', label: 'Activities to Join' },
   { category: 'achievements', label: 'Habits to Develop' },
 ];
+// Skills / Activities / Habits show the task's description (title as fallback); the rest show the title.
+const shownText = (t: RoadmapTask) => {
+  const desc = t.actionPlan.split('\n').slice(t.actionPlan.split('\n')[0].trim() === t.title.trim() ? 1 : 0).join('\n').trim();
+  return ['skills', 'activities', 'achievements'].includes(t.category ?? '') && desc ? desc : t.title;
+};
 const nowTasks = (tasks: RoadmapTasks, category: string) =>
   tasks.skillsActivitiesHabits.filter(t => t.category === category && !t.cell && t.title.trim());
+
+// Title input + (optional) description textarea. Stored as one text value: the first line is
+// the title and the rest is the description, matching the chart's task format.
+const TaskFields: React.FC<{ text: string; onChange: (text: string) => void }> = ({
+  text,
+  onChange,
+}) => {
+  const [first = '', ...rest] = text.split('\n');
+  const description = rest.join('\n');
+  const join = (title: string, desc: string) => (desc ? `${title}\n${desc}` : title);
+  return (
+    <>
+      <RoadmapCellLabel>Task Title</RoadmapCellLabel>
+      <FormInput
+        value={first}
+        onChange={e => onChange(join(e.target.value.replace(/\n/g, ' '), description))}
+        placeholder="Task title"
+      />
+      <RoadmapCellLabel>Description</RoadmapCellLabel>
+      <RoadmapTextarea
+        value={description}
+        onChange={e => onChange(join(first, e.target.value))}
+        placeholder="Add details..."
+      />
+    </>
+  );
+};
 
 interface NowDraft {
   id: string;
@@ -136,7 +168,31 @@ const SeniorRoadmapGrid: React.FC<{ tasks: RoadmapTasks; onChange: (t: RoadmapTa
     setDraft(null);
   };
 
-  const rows = [0, 1, 2, 3];
+  // Exams / Next Step are one free-text box per cell (first line = title), edited in place.
+  const isInlineCell = (cell: string) => cell.endsWith('Exams') || cell.endsWith('NextStep');
+  const setInline = (cell: RoadmapSection, text: string) => {
+    const existing = roadmapCellTasks(tasks, cell);
+    const base: RoadmapTasks = {
+      skillsActivitiesHabits: tasks.skillsActivitiesHabits.filter(t => t.cell !== cell),
+      certificationsProjectsCompetitions: tasks.certificationsProjectsCompetitions.filter(t => t.cell !== cell),
+    };
+    if (!text.trim()) return onChange(base);
+    const { title, actionPlan } = taskFromText(text.replace(/^\s+/, ''));
+    const category = cell.endsWith('Exams') ? 'competitions' : 'achievements';
+    const row: RoadmapTask = {
+      id: existing[0]?.id ?? `task-${cell}`,
+      title,
+      actionPlan,
+      tags: existing[0]?.tags ?? '',
+      cell,
+      category,
+    };
+    const key: keyof RoadmapTasks =
+      category === 'competitions' ? 'certificationsProjectsCompetitions' : 'skillsActivitiesHabits';
+    onChange({ ...base, [key]: [...base[key], row] });
+  };
+
+  const rows = [0, 1, 2, 3, 4];
   return (
     <>
       <SectionBlock>
@@ -153,18 +209,25 @@ const SeniorRoadmapGrid: React.FC<{ tasks: RoadmapTasks; onChange: (t: RoadmapTa
                 <RoadmapCell key={cell}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <RoadmapCellLabel>{label}</RoadmapCellLabel>
-                    {!isReadOnly && (
+                    {!isReadOnly && !isInlineCell(cell) && (
                       <button type="button" aria-label={`Add to ${label}`} title="Add" style={{ ...iconBtn, color: '#5B2A86' }} onClick={() => openNew(cell)}>
                         <RiAddLine size={20} />
                       </button>
                     )}
                   </div>
-                  {items.length ? (
+                  {isInlineCell(cell) ? (
+                    <RoadmapTextarea
+                      value={items.map(t => taskText(t)).join('\n\n')}
+                      onChange={e => setInline(cell, e.target.value)}
+                      placeholder="Add details..."
+                      disabled={isReadOnly}
+                    />
+                  ) : items.length ? (
                     <ul style={{ margin: 0, paddingLeft: 18 }}>
                       {items.map(t => (
                         <li key={t.id}>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                            {t.title}
+                            {shownText(t)}
                             {!isReadOnly && (
                               <>
                                 <button type="button" aria-label="Edit" title="Edit" style={{ ...iconBtn, color: '#4B5563' }} onClick={() => openEdit(t)}>
@@ -196,7 +259,7 @@ const SeniorRoadmapGrid: React.FC<{ tasks: RoadmapTasks; onChange: (t: RoadmapTa
         footer={
           <>
             <Button variant="secondary" onClick={() => setDraft(null)}>Cancel</Button>
-            <Button onClick={save} disabled={!draft || !taskFromText(draft.text).title}>
+            <Button onClick={save} disabled={!draft || !draft.text.split("\n")[0].trim()}>
               {draft?.isNew ? 'Add' : 'Save'}
             </Button>
           </>
@@ -204,17 +267,9 @@ const SeniorRoadmapGrid: React.FC<{ tasks: RoadmapTasks; onChange: (t: RoadmapTa
       >
         {draft && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <RoadmapCellLabel>Task (title on the first line, then details)</RoadmapCellLabel>
-            <RoadmapTextarea
-              value={draft.text}
-              onChange={e => setDraft({ ...draft, text: e.target.value })}
-              placeholder="First line is the task title; add details below..."
-            />
-            <RoadmapCellLabel>Tags</RoadmapCellLabel>
-            <FormInput
-              value={draft.tags}
-              onChange={e => setDraft({ ...draft, tags: e.target.value })}
-              placeholder="Comma-separated tags"
+            <TaskFields
+              text={draft.text}
+              onChange={text => setDraft({ ...draft, text })}
             />
           </div>
         )}
@@ -272,7 +327,7 @@ export const Step5SectionE: React.FC<Step5SectionEProps> = ({
             {items.map(t => (
               <li key={t.id}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  {t.title}
+                  {shownText(t)}
                   {!isReadOnly && (
                     <>
                       <button type="button" aria-label="Edit" title="Edit" style={{ ...iconBtn, color: '#4B5563' }}
@@ -393,7 +448,7 @@ export const Step5SectionE: React.FC<Step5SectionEProps> = ({
         footer={
           <>
             <Button variant="secondary" onClick={() => setNowDraft(null)}>Cancel</Button>
-            <Button onClick={saveNow} disabled={!nowDraft || !taskFromText(nowDraft.text).title}>
+            <Button onClick={saveNow} disabled={!nowDraft || !nowDraft.text.split("\n")[0].trim()}>
               {nowDraft?.isNew ? 'Add' : 'Save'}
             </Button>
           </>
@@ -401,17 +456,9 @@ export const Step5SectionE: React.FC<Step5SectionEProps> = ({
       >
         {nowDraft && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <RoadmapCellLabel>Task (title on the first line, then details)</RoadmapCellLabel>
-            <RoadmapTextarea
-              value={nowDraft.text}
-              onChange={e => setNowDraft({ ...nowDraft, text: e.target.value })}
-              placeholder="First line is the task title; add details below..."
-            />
-            <RoadmapCellLabel>Tags</RoadmapCellLabel>
-            <FormInput
-              value={nowDraft.tags}
-              onChange={e => setNowDraft({ ...nowDraft, tags: e.target.value })}
-              placeholder="Comma-separated tags"
+            <TaskFields
+              text={nowDraft.text}
+              onChange={text => setNowDraft({ ...nowDraft, text })}
             />
           </div>
         )}

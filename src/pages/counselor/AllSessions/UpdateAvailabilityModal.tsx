@@ -7,7 +7,7 @@ import { FileUpload } from '@/components/FileUpload';
 import { Table, Column } from '@/components/Table';
 import { Button } from '@/components/Button';
 import { Tooltip } from '@/components/Tooltip';
-import { parseExcelFile, toISODate, toHHMM } from '@/utils/excelParser';
+import { parseExcelFile, toISODate, toHHMM, normalizeCounsellorCode } from '@/utils/excelParser';
 import { useAuthStore } from '@/store/auth.store';
 import { useToast } from '@/hooks';
 
@@ -58,6 +58,8 @@ interface UpdateAvailabilityModalProps {
   isOpen: boolean;
   onClose: () => void;
   projectName: string;
+  /** The logged-in counsellor's own code; sheet rows must match it. */
+  ownCounsellorCode?: string;
   /** Saves the uploaded slots; resolves with how many were added. Rejects on failure (the page toasts). */
   onSave: (slots: { date: string; startTime: string; endTime: string }[]) => Promise<{ added: number; skipped: number }>;
   isSaving?: boolean;
@@ -67,6 +69,7 @@ export const UpdateAvailabilityModal: React.FC<UpdateAvailabilityModalProps> = (
   isOpen,
   onClose,
   projectName,
+  ownCounsellorCode,
   onSave,
   isSaving,
 }) => {
@@ -126,6 +129,23 @@ export const UpdateAvailabilityModal: React.FC<UpdateAvailabilityModalProps> = (
           return;
         }
 
+        // A counsellor may only upload their own availability.
+        if (ownCounsellorCode) {
+          const own = normalizeCounsellorCode(ownCounsellorCode);
+          const others = Array.from(byCode.keys()).filter(c => normalizeCounsellorCode(c) !== own);
+          if (others.length > 0) {
+            toast.error(
+              'Wrong Counsellor ID',
+              `This sheet contains availability for another counsellor (${others.slice(0, 3).join(', ')}${
+                others.length > 3 ? ` +${others.length - 3} more` : ''
+              }). You can only upload your own availability (${ownCounsellorCode}).`
+            );
+            setSelectedFile(null);
+            setIsProcessing(false);
+            return;
+          }
+        }
+
         const parsed = Array.from(byCode.values());
         setAvailabilityList(prev => [...prev, ...parsed]);
         const totalSlots = parsed.reduce((n, p) => n + p.slots.length, 0);
@@ -136,7 +156,7 @@ export const UpdateAvailabilityModal: React.FC<UpdateAvailabilityModalProps> = (
         setIsProcessing(false);
       }
     },
-    [toast, userName]
+    [toast, userName, ownCounsellorCode]
   );
 
   const handleFileRemove = useCallback(() => {

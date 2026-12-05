@@ -77,6 +77,8 @@ export interface StreamFit {
 export interface StreamFitResult {
   ranked: StreamFit[];
   top3: StreamFit[];
+  /** Class 11/12: fit of the student's own current sub-stream (null/absent when unknown). */
+  current?: StreamFit | null;
 }
 
 export interface GraduationFit {

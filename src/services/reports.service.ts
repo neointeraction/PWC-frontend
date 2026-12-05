@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import { formatDate, toTitleCase } from '@/utils';
+import { formatDate, toTitleCase, dedupeFullName } from '@/utils';
 import {
   AssessmentLayer,
   EnrichedTraitScore,
@@ -190,7 +190,7 @@ const mapReport = (
 
   return {
     studentInfo: {
-      studentName: api.student.name,
+      studentName: dedupeFullName(api.student.name),
       studentId: api.student.studentCode,
       gradeClass: [api.student.class, api.student.division].filter(Boolean).join(' - '),
       schoolName: api.student.institute,
@@ -227,6 +227,8 @@ export interface SummaryCareerCard {
   cluster: string;
   industry: string;
   domain: string;
+  /** Grading level for the career fit (e.g. 'Strong Fit'). */
+  level: string;
 }
 
 interface ApiStudentSummary {
@@ -238,6 +240,8 @@ interface ApiStudentSummary {
     dominantPersonalityStyle: DominantPersonalityStyle;
   } | null;
   topCareers: DomainFit[];
+  roadmapTasks?: { cell: string; title: string; category?: string | null; description?: string }[];
+  domainFits?: { industry: string; domain: string; fitScore: number | null; level: string }[];
 }
 
 export interface StudentSummary {
@@ -246,6 +250,10 @@ export interface StudentSummary {
   accepted: boolean;
   championProfile: ApiStudentSummary['championProfile'];
   topCareers: SummaryCareerCard[];
+  /** Fit level for every scored domain (key: `industry|domain`, lower-cased). */
+  domainLevels: Record<string, string>;
+  /** Class 11/12 roadmap entries, tagged with their phase cell (e.g. c11Skills). */
+  roadmapTasks: { cell: string; title: string; category?: string | null; description?: string }[];
 }
 
 export const reportsService = {
@@ -258,6 +266,13 @@ export const reportsService = {
       finalized: data.finalized,
       accepted: data.accepted,
       championProfile: data.championProfile ?? null,
+      roadmapTasks: data.roadmapTasks ?? [],
+      domainLevels: Object.fromEntries(
+        (data.domainFits ?? []).map(d => [
+          `${d.industry}|${d.domain}`.trim().toLowerCase(),
+          d.level,
+        ])
+      ),
       topCareers: (data.topCareers ?? [])
         .filter(d => d.cardKey && d.representativeCareer)
         .map(d => ({
@@ -266,6 +281,7 @@ export const reportsService = {
           cluster: d.cluster,
           industry: d.industry,
           domain: d.domain,
+          level: d.level,
         })),
     };
   },

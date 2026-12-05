@@ -168,22 +168,6 @@ const RowMain = styled.div`
   }
 `;
 
-const Tags = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-`;
-
-const TagPill = styled.span<{ $primary?: boolean }>`
-  padding: 2px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  border-radius: 999px;
-  color: ${({ $primary }) => ($primary ? '#5b21b6' : '#475569')};
-  background: ${({ $primary }) => ($primary ? '#f3e8ff' : '#f1f5f9')};
-`;
-
 const DateCell = styled.div`
   display: flex;
   align-items: center;
@@ -224,6 +208,19 @@ const IconBtn = styled.button<{ $danger?: boolean }>`
   &:hover {
     color: ${({ theme, $danger }) => ($danger ? theme.colors.danger : theme.colors.primary)};
     border-color: ${({ theme, $danger }) => ($danger ? theme.colors.danger : theme.colors.primary)};
+  }
+`;
+
+const StatusHeading = styled.h4`
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.colors.textMuted};
+
+  &:first-child {
+    margin-top: 0;
   }
 `;
 
@@ -313,6 +310,15 @@ export const CareerPortfolioPage: React.FC = () => {
   const [editing, setEditing] = useState<PortfolioItem | null>(null);
   const [deleting, setDeleting] = useState<PortfolioItem | null>(null);
 
+  // Subheadings per status, in workflow order; the student's own entries (no status) go last.
+  // Skills / Activities / Habits are shown by their description (title as fallback).
+  const shownText = (i: PortfolioItem) =>
+    ['skills', 'activities', 'achievements'].includes(i.category) ? i.description || i.title : i.title;
+  const groupOf = (i: PortfolioItem) => i.status ?? 'own';
+  const groupOrder: { id: string; label: string }[] = [
+    ...PORTFOLIO_STATUSES.map(st => ({ id: st.id as string, label: st.label })),
+    { id: 'own', label: 'Added by me' },
+  ];
   const list = items
     .filter(i => i.category === active)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -373,10 +379,19 @@ export const CareerPortfolioPage: React.FC = () => {
             description={`Add your first ${category.singular.toLowerCase()} to start building your portfolio.`}
           />
         ) : category.compact ? (
+          <>
+            {groupOrder.map(g => {
+              const groupList = list.filter(i => groupOf(i) === g.id);
+              if (groupList.length === 0) return null;
+              return (
+                <React.Fragment key={g.id}>
+                  <StatusHeading>
+                    {g.label} ({groupList.length})
+                  </StatusHeading>
           <SkillCloud>
-            {list.map(item => (
+            {groupList.map(item => (
               <SkillChip key={item.id}>
-                {item.title}
+                {shownText(item)}
                 <button type="button" aria-label="Edit" onClick={() => openEdit(item)}>
                   <RiPencilLine size={13} />
                 </button>
@@ -388,22 +403,26 @@ export const CareerPortfolioPage: React.FC = () => {
               </SkillChip>
             ))}
           </SkillCloud>
+                </React.Fragment>
+              );
+            })}
+          </>
         ) : (
+          <>
+            {groupOrder.map(g => {
+              const groupList = list.filter(i => groupOf(i) === g.id);
+              if (groupList.length === 0) return null;
+              return (
+                <React.Fragment key={g.id}>
+                  <StatusHeading>
+                    {g.label} ({groupList.length})
+                  </StatusHeading>
           <List>
-            {list.map(item => (
+            {groupList.map(item => (
               <Row key={item.id}>
                 <RowIcon>{category.icon(24)}</RowIcon>
                 <RowMain>
-                  <h3>{item.title}</h3>
-                  {item.tags.length > 0 && (
-                    <Tags>
-                      {item.tags.map((t, i) => (
-                        <TagPill key={t} $primary={i === 0}>
-                          {t}
-                        </TagPill>
-                      ))}
-                    </Tags>
-                  )}
+                  <h3>{shownText(item)}</h3>
                 </RowMain>
                 <DateCell>
                   {item.source === 'counsellor' && item.status && (
@@ -433,6 +452,10 @@ export const CareerPortfolioPage: React.FC = () => {
               </Row>
             ))}
           </List>
+                </React.Fragment>
+              );
+            })}
+          </>
         )}
       </Panel>
 
@@ -443,7 +466,7 @@ export const CareerPortfolioPage: React.FC = () => {
         onClose={() => setIsModalOpen(false)}
         onSave={draft => {
           if (editing?.source === 'counsellor')
-            updateItem.mutate({ id: editing.id, date: draft.date, status: draft.status ?? 'not_started' });
+            updateItem.mutate({ id: editing.id, title: draft.title, description: draft.description, date: draft.date, status: draft.status ?? 'not_started' });
           else if (editing) updateItem.mutate({ id: editing.id, title: draft.title, description: draft.description, tags: draft.tags, date: draft.date });
           else addItem.mutate({ title: draft.title, description: draft.description, tags: draft.tags, date: draft.date, category: active });
         }}

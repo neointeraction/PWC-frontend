@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
-import { RiLink, RiImageLine, RiAddLine, RiCloseLine } from 'react-icons/ri';
+import { RiLink, RiAddLine, RiCloseLine } from 'react-icons/ri';
 import { Modal } from '@/components/Modal';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { FileUpload } from '@/components/FileUpload';
+import { RichTextEditor } from '@/components/RichTextEditor';
+import { htmlToText } from '@/utils/richText';
 import { CareerNewsItem } from '@/mocks/careerNews.mock';
 import { getLinkKind, LINK_META } from './newsLink';
 
@@ -20,25 +22,6 @@ const FieldLabel = styled.label`
   font-size: ${({ theme }) => theme.fontSize.sm};
   font-weight: 600;
   color: ${({ theme }) => theme.colors.text};
-`;
-
-const TextArea = styled.textarea<{ $error?: boolean }>`
-  width: 100%;
-  min-height: 110px;
-  padding: 10px 12px;
-  font: inherit;
-  font-size: ${({ theme }) => theme.fontSize.base};
-  line-height: 1.5;
-  color: ${({ theme }) => theme.colors.text};
-  background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme, $error }) => ($error ? theme.colors.danger : theme.colors.border)};
-  border-radius: 4px;
-  resize: vertical;
-
-  &:focus {
-    outline: none;
-    border-color: ${({ theme }) => theme.colors.primary};
-  }
 `;
 
 const ErrorText = styled.span`
@@ -76,23 +59,6 @@ const RemoveImageButton = styled.button`
   color: #fff;
   background: rgba(17, 12, 40, 0.7);
   cursor: pointer;
-`;
-
-const OrDivider = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 10px 0;
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  color: ${({ theme }) => theme.colors.textMuted};
-
-  &::before,
-  &::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: ${({ theme }) => theme.colors.border};
-  }
 `;
 
 const LinkHint = styled.span`
@@ -144,13 +110,13 @@ export const AddNewsModal: React.FC<AddNewsModalProps> = ({ isOpen, onClose, onS
 
   // Read uploaded images as data URLs so they persist with the mock store.
   const handleImageSelect = (file: File) => {
-    // Backend stores the image inline (no file storage yet): PNG/JPEG/WebP/GIF, ~2MB max.
+    // Upload only (no pasted image URLs): PNG/JPEG/WebP/GIF, 5 MB max.
     if (!/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) {
       setErrors(prev => ({ ...prev, imageUrl: 'Use a PNG, JPG, WEBP or GIF image.' }));
       return;
     }
-    if (file.size > 1.5 * 1024 * 1024) {
-      setErrors(prev => ({ ...prev, imageUrl: 'Image is too large — resize it to under 1.5 MB.' }));
+    if (file.size > 5 * 1024 * 1024) {
+      setErrors(prev => ({ ...prev, imageUrl: 'Image is too large — resize it to under 5 MB.' }));
       return;
     }
     setImageFile(file);
@@ -167,8 +133,8 @@ export const AddNewsModal: React.FC<AddNewsModalProps> = ({ isOpen, onClose, onS
   const handleSave = () => {
     const next: typeof errors = {};
     if (!draft.heading.trim()) next.heading = 'Heading is required.';
-    if (!draft.description.trim()) next.description = 'Description is required.';
-    if (!isValidUrl(draft.link.trim())) next.link = 'Enter a valid link starting with http(s)://';
+    if (!htmlToText(draft.description)) next.description = 'Description is required.';
+    if (draft.link.trim() && !isValidUrl(draft.link.trim())) next.link = 'Enter a valid link starting with http(s)://';
     if (!draft.imageUrl) next.imageUrl = 'Add an image.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -212,19 +178,19 @@ export const AddNewsModal: React.FC<AddNewsModalProps> = ({ isOpen, onClose, onS
 
         <div>
           <FieldLabel htmlFor="news-description">Description</FieldLabel>
-          <TextArea
+          <RichTextEditor
             id="news-description"
             placeholder="A short summary of the news and why it matters for students…"
             value={draft.description}
-            onChange={e => set('description', e.target.value)}
-            $error={Boolean(errors.description)}
+            onChange={html => set('description', html)}
+            error={Boolean(errors.description)}
           />
           {errors.description && <ErrorText>{errors.description}</ErrorText>}
         </div>
 
         <div>
           <Input
-            label="Link Address"
+            label="Link Address (optional)"
             placeholder="https://youtube.com/…  or  https://linkedin.com/…"
             leftIcon={<RiLink size={16} />}
             value={draft.link}
@@ -251,20 +217,10 @@ export const AddNewsModal: React.FC<AddNewsModalProps> = ({ isOpen, onClose, onS
             <>
               <FileUpload
                 accept="image/*"
-                hint="PNG, JPG or WEBP — landscape works best"
+                hint="PNG, JPG or WEBP, up to 5 MB — landscape works best"
                 onFileSelect={handleImageSelect}
                 onFileRemove={clearImage}
                 selectedFile={imageFile}
-              />
-              <OrDivider>or paste an image URL</OrDivider>
-              <Input
-                placeholder="https://…/image.jpg"
-                leftIcon={<RiImageLine size={16} />}
-                onBlur={e => isValidUrl(e.target.value) && set('imageUrl', e.target.value)}
-                onKeyDown={e => {
-                  const v = (e.target as HTMLInputElement).value;
-                  if (e.key === 'Enter' && isValidUrl(v)) set('imageUrl', v);
-                }}
               />
             </>
           )}

@@ -12,6 +12,20 @@ export const formatFullName = (firstName: string, lastName?: string): string =>
   lastName && lastName !== firstName ? `${firstName} ${lastName}`.trim() : firstName;
 
 /**
+ * Collapses an already-joined full name whose halves are identical ("Jishnuu Jishnuu" -> "Jishnuu"),
+ * which the backend produces for single-word names (lastName is stored as a copy of firstName).
+ */
+export const dedupeFullName = (name?: string | null): string => {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2 && parts.length % 2 === 0) {
+    const half = parts.length / 2;
+    const a = parts.slice(0, half).join(' ');
+    if (a.toLowerCase() === parts.slice(half).join(' ').toLowerCase()) return a;
+  }
+  return parts.join(' ');
+};
+
+/**
  * Formats a date string into "10 Aug 2026" style — the app-wide display format.
  */
 export const formatDate = (dateStr: string): string => {

@@ -78,7 +78,7 @@ export const Step6SectionF: React.FC<Step6SectionFProps> = ({
       </SectionBlock>
 
       <SynthesisNotesPanel
-        title="Counsellor Synthesis Notes"
+        title="Counsellor Notes"
         rows={isSenior ? seniorSynthesisRowsHDef : synthesisRowsHDef}
         notes={data.synthesisNotes}
         onChangeNote={onChangeNotes}
