@@ -74,7 +74,8 @@ export const StudentFeedbackFormPage: React.FC = () => {
   const toast = useToast();
   const queryClient = useQueryClient();
   const { data: me } = useCurrentStudent();
-  const cohort = me?.cohort?.code ?? COHORT;
+  // Feedback templates are shared across cohorts (Class 11/12 students use the CLASS_9_10 ones).
+  const cohort = COHORT;
 
   const { data: template, isLoading: isTemplateLoading } = useQuery({
     queryKey: ['form-template', 'FEEDBACK_STUDENT', cohort],
