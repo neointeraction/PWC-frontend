@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import { toTitleCase } from '@/utils';
+import { toTitleCase, dedupeFullName } from '@/utils';
 import { sessionsService } from './sessions.service';
 import { StudentWorkflowStatus } from '@/types/student.types';
 import {
@@ -591,10 +591,26 @@ const STRENGTH_TRAIT_LABELS: Record<string, { layerTrait: string; quality: strin
   },
 };
 
+// Display order = trait-layer order from the Traits reference (RIASEC → Big Five →
+// Aptitude → Cognitive & Decision), so student and parent columns line up for comparison.
+const STRENGTH_KEY_ORDER = [
+  'handson', 'analysis', 'creative', 'teamwork', 'persuasion', 'organising',
+  'original_ideas', 'memory', 'speaking', 'empathy', 'sports',
+  'maths_logic', 'writing', 'patterns', 'spatial',
+  'digital', 'risk_comfort', 'initiative',
+];
+const strengthOrder = (key: string): number => {
+  const i = STRENGTH_KEY_ORDER.indexOf(key);
+  return i === -1 ? STRENGTH_KEY_ORDER.length : i;
+};
+
 const formatStrengthsBucket = (raw: unknown, ratingTokens: string[]): string => {
   if (!raw || typeof raw !== 'object') return '';
   const matched: string[] = [];
-  Object.entries(raw as Record<string, unknown>).forEach(([key, cell]) => {
+  const entries = Object.entries(raw as Record<string, unknown>).sort(
+    ([a], [b]) => strengthOrder(a) - strengthOrder(b)
+  );
+  entries.forEach(([key, cell]) => {
     if (!cell || typeof cell !== 'object') return;
     const rating = (cell as Record<string, unknown>).rating;
     if (typeof rating !== 'string') return;
@@ -1066,7 +1082,7 @@ export const mapChartToFormData = (
     sessionId,
     studentId: chart.studentId,
     studentInfo: {
-      studentName: chart.ourChampion.name,
+      studentName: dedupeFullName(chart.ourChampion.name),
       className: [chart.ourChampion.class, chart.ourChampion.division].filter(Boolean).join(' - '),
       instituteName: chart.ourChampion.institute,
       fatherName: chart.ourChampion.fatherName ?? '',

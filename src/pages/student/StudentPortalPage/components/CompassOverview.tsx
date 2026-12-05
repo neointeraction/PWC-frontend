@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled, { css } from 'styled-components';
 import {
@@ -6,8 +6,6 @@ import {
   RiCompass3Line,
   RiBookmarkLine,
   RiFocus3Line,
-  RiRocket2Line,
-  RiFlag2Line,
   RiBriefcase4Line,
   RiArrowRightSLine,
   RiArrowRightLine,
@@ -29,7 +27,6 @@ import {
   RiCpuLine,
 } from 'react-icons/ri';
 import { ROUTES } from '@/constants';
-import { getMockStudentIkigaiReportData } from '@/mocks/studentIkigaiReport.mock';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { portfolioService, WishList, Portfolio } from '@/services/portfolio.service';
 import { reportsService, SummaryCareerCard } from '@/services/reports.service';
@@ -332,36 +329,6 @@ const SmallIconBtn = styled.button`
 
 /* Roadmap */
 
-const PhaseTabs = styled.div`
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-`;
-
-const PhaseTab = styled.button<{ $active: boolean }>`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  border: 1px solid ${({ $active }) => ($active ? 'transparent' : '#e9ddfb')};
-  color: ${({ $active }) => ($active ? '#fff' : '#3b0f7a')};
-  background: ${({ $active }) => ($active ? 'linear-gradient(90deg, #4c1d95, #7c3aed)' : '#fff')};
-
-  strong {
-    display: block;
-    font-size: 13px;
-  }
-  span {
-    display: block;
-    font-size: 10px;
-    opacity: 0.8;
-  }
-`;
-
 const RoadmapCols = styled.div`
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -492,20 +459,8 @@ const ViewPortfolioBtn = styled.button`
 
 /* ---------------- component ---------------- */
 
-const PHASES = [
-  { key: 'nowPhase', label: 'NOW', sub: '(Class 9–10)', icon: <RiFocus3Line size={16} /> },
-  { key: 'c11Phase', label: 'Class 11–12', sub: '(Next Phase)', icon: <RiRocket2Line size={16} /> },
-  {
-    key: 'afterC12Phase',
-    label: 'After Class 12',
-    sub: '(Long-term)',
-    icon: <RiFlag2Line size={16} />,
-  },
-] as const;
-
 export const CompassOverview: React.FC = () => {
   const navigate = useNavigate();
-  const report = useMemo(() => getMockStudentIkigaiReportData(), []);
   const toast = useToast();
   const queryClient = useQueryClient();
   const { data: me } = useCurrentStudent();
@@ -557,11 +512,16 @@ export const CompassOverview: React.FC = () => {
     next[slot] = cardKey;
     wishMutation.mutate(next);
   };
-  const [phase, setPhase] = useState<(typeof PHASES)[number]['key']>('nowPhase');
 
   const directions = careerCompass.slice(0, 2);
   const wishOptions = careerCompass.slice(2);
-  const roadmap = report.roadmap[phase];
+  // Counsellor-assigned items; anything the student has completed drops off the roadmap.
+  const pending = items.filter(i => i.source === 'counsellor' && i.status !== 'completed');
+  const roadmap = {
+    skillsToBuild: pending.filter(i => i.category === 'skills').map(i => i.title),
+    activitiesToJoin: pending.filter(i => i.category === 'activities').map(i => i.title),
+    habitsToDevelop: pending.filter(i => i.category === 'achievements').map(i => i.title),
+  };
 
   const renderCareerMeta = (c: SummaryCareerCard) => (
     <MetaList>
@@ -682,22 +642,6 @@ export const CompassOverview: React.FC = () => {
           <BlockTitle>
             <RiFocus3Line size={22} /> My Development Roadmap
           </BlockTitle>
-          <PhaseTabs>
-            {PHASES.map(p => (
-              <PhaseTab
-                key={p.key}
-                type="button"
-                $active={phase === p.key}
-                onClick={() => setPhase(p.key)}
-              >
-                {p.icon}
-                <div>
-                  <strong>{p.label}</strong>
-                  <span>{p.sub}</span>
-                </div>
-              </PhaseTab>
-            ))}
-          </PhaseTabs>
           <RoadmapCols>
             <RoadmapCol $color="#6d28d9" $bg="#f5f3ff">
               <h4>

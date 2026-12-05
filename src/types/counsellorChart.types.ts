@@ -244,6 +244,7 @@ export interface RoadmapGridJson {
   afterCertifications: string;
   afterAbroad: string;
   senior?: unknown;
+  tasks?: unknown;
 }
 
 export interface CareerDnaNarrativeJson {

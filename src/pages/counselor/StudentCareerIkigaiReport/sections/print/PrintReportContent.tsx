@@ -32,7 +32,7 @@ import {
   PrintSeniorBlueprintPage,
 } from './PrintSeniorPages';
 import { isClass1112 } from '@/utils/classBand';
-import type { SeniorRoadmap } from '@/mocks/studentFormChart.mock';
+import type { RoadmapTasks } from '@/mocks/studentFormChart.mock';
 
 interface PrintReportContentProps {
   reportData: StudentCareerIkigaiReportData;
@@ -247,7 +247,7 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
           />
           <PrintSeniorBlueprintPage
             gradeClass={gradeClass}
-            senior={counsellorChart?.counsellor.roadmapGrid?.senior as SeniorRoadmap | undefined}
+            tasks={counsellorChart?.counsellor.roadmapGrid?.tasks as RoadmapTasks | undefined}
             cards={reportData.careerCompass}
             scri={counsellorChart?.counsellor.scri}
             bandGuidance={scriBandGuidance}

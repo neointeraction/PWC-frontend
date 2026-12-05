@@ -1,6 +1,7 @@
 import React from 'react';
 import { RoadmapGridJson, AlignmentRating } from '@/types/counsellorChart.types';
 import { ScriBandGuidance } from '@/types';
+import { roadmapNowTasks, type RoadmapTasks } from '@/mocks/studentFormChart.mock';
 import { ALIGNMENT_MEANING } from '@/utils/academicAlignmentGuidance';
 import {
   PrintSectionTitle,
@@ -44,6 +45,17 @@ export const PrintKreateBlueprintPage: React.FC<PrintKreateBlueprintPageProps> =
   notesG,
 }) => {
   const currentBandDetail = bandGuidance?.find(b => b.band === scri?.band);
+  const nowTasks = roadmapGrid?.tasks as RoadmapTasks | undefined;
+  const renderNow = (category: string, legacy: string) => {
+    const items = roadmapNowTasks(nowTasks, category);
+    return items.length ? (
+      <ul style={{ margin: 0, paddingLeft: 16 }}>
+        {items.map(t => <li key={t.id}>{t.title}</li>)}
+      </ul>
+    ) : (
+      legacy || '—'
+    );
+  };
 
   return (
     <PrintPageChrome gradeClass={gradeClass}>
@@ -67,7 +79,7 @@ export const PrintKreateBlueprintPage: React.FC<PrintKreateBlueprintPageProps> =
             <td style={{ fontWeight: 700 }}>Degrees to Target</td>
           </tr>
           <tr>
-            <td>{roadmapGrid.nowSkills}</td>
+            <td>{renderNow('skills', roadmapGrid.nowSkills)}</td>
             <td>{roadmapGrid.c11Stream}</td>
             <td>{roadmapGrid.afterDegrees}</td>
           </tr>
@@ -77,7 +89,7 @@ export const PrintKreateBlueprintPage: React.FC<PrintKreateBlueprintPageProps> =
             <td style={{ fontWeight: 700 }}>Certifications</td>
           </tr>
           <tr>
-            <td>{roadmapGrid.nowActivities}</td>
+            <td>{renderNow('activities', roadmapGrid.nowActivities)}</td>
             <td>{roadmapGrid.c11Exams}</td>
             <td>{roadmapGrid.afterCertifications}</td>
           </tr>
@@ -87,7 +99,7 @@ export const PrintKreateBlueprintPage: React.FC<PrintKreateBlueprintPageProps> =
             <td style={{ fontWeight: 700 }}>Study Abroad</td>
           </tr>
           <tr>
-            <td>{roadmapGrid.nowHabits}</td>
+            <td>{renderNow('achievements', roadmapGrid.nowHabits)}</td>
             <td>{roadmapGrid.c11Electives}</td>
             <td>{roadmapGrid.afterAbroad}</td>
           </tr>

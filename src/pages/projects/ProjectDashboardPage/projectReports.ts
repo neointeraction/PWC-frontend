@@ -44,6 +44,16 @@ const TRAIT_EXPORT_NAME: Record<TraitKey, string> = {
   AUTONOMY_PREFERENCE: 'Autonomy Preference',
 };
 
+// Portfolio categories a counsellor can assign tasks under ('achievements' is the Habits tab).
+const TASK_EXPORT_CATEGORIES = [
+  { id: 'skills', label: 'Skills' },
+  { id: 'activities', label: 'Activities' },
+  { id: 'achievements', label: 'Habits' },
+  { id: 'certifications', label: 'Certifications' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'competitions', label: 'Competitions' },
+];
+
 const blank = (v: string | number | null | undefined): string | number => v ?? '—';
 
 // ---------------------------------------------------------------------------
@@ -112,7 +122,8 @@ export const buildCounselorChartReport = async (
     { group: null, header: 'CLASS 11-12 - Electives to Pick' },
     { group: null, header: 'AFTER CLASS 12 - Degrees to Target' },
     { group: null, header: 'AFTER CLASS 12 - Certifications' },
-    { group: null, header: 'AFTER CLASS 12 - Study Abroad' }
+    { group: null, header: 'AFTER CLASS 12 - Study Abroad' },
+    ...TASK_EXPORT_CATEGORIES.map(c => ({ group: null, header: `Tasks - ${c.label}` }))
   );
   columns.push(
     { group: 'Reliability', header: 'EIM % (Engagement Integrity Measure)' },
@@ -229,6 +240,20 @@ export const buildCounselorChartReport = async (
     // No backend field for the roadmap grid yet (see counsellorChart.service.ts) — the
     // counsellor fills this in outside the system today.
     row.push('—', '—', '—', '—', '—', '—', '—', '—', '—');
+
+    // Counsellor-assigned tasks (Section E) — titles only, one cell per portfolio category.
+    const tasks = formData?.sectionE.roadmapGrid.tasks;
+    // An unset category falls back to the first one in its block, as the chart's dropdown does.
+    const allTasks = [
+      ...(tasks?.skillsActivitiesHabits ?? []).map(t => ({ ...t, category: t.category ?? 'skills' })),
+      ...(tasks?.certificationsProjectsCompetitions ?? []).map(t => ({ ...t, category: t.category ?? 'certifications' })),
+    ];
+    TASK_EXPORT_CATEGORIES.forEach(c => {
+      const titles = allTasks
+        .filter(t => t.category === c.id && t.title.trim())
+        .map(t => t.title.trim());
+      row.push(titles.length ? titles.join('\n') : '—');
+    });
 
     const reliability = report?.reliability;
     row.push(

@@ -3,7 +3,7 @@ import { RiRocketLine } from 'react-icons/ri';
 import { RoadmapGridJson, AlignmentRating } from '@/types/counsellorChart.types';
 import { ScriBandGuidance } from '@/types';
 import { ALIGNMENT_MEANING } from '@/utils/academicAlignmentGuidance';
-import type { SeniorRoadmap } from '@/mocks/studentFormChart.mock';
+import { filledRoadmapColumns, roadmapCellTasks, hasRoadmapTasks, roadmapNowTasks, type RoadmapTasks } from '@/mocks/studentFormChart.mock';
 import { EmptyState } from '@/components/EmptyState';
 import { CounsellorInsightsCard } from './CounsellorInsightsCard';
 import {
@@ -63,12 +63,20 @@ export const KreateBlueprintSection: React.FC<KreateBlueprintSectionProps> = ({
   notes = {},
   isSenior,
 }) => {
-  const senior = roadmapGrid?.senior as SeniorRoadmap | undefined;
-  const seniorTables = ([11, 12] as const).filter(cls => {
-    const c = cls === 11 ? senior?.class11 : senior?.class12;
-    return !!c && Object.values(c).some(ph => Object.values(ph ?? {}).some(v => String(v ?? '').trim()));
-  });
+  const tasks = roadmapGrid?.tasks as RoadmapTasks | undefined;
+  const seniorFilled = hasRoadmapTasks(tasks);
   const currentBandDetail = bandGuidance?.find(b => b.band === scri?.band);
+  // Class 9-10 "Now" items are counsellor tasks; fall back to the legacy free-text value.
+  const renderNow = (category: string, legacy: string) => {
+    const items = roadmapNowTasks(tasks, category);
+    return items.length ? (
+      <ul style={{ margin: 0, paddingLeft: 18 }}>
+        {items.map(t => <li key={t.id}>{t.title}</li>)}
+      </ul>
+    ) : (
+      legacy || '—'
+    );
+  };
 
   return (
     <ReportSectionBlock id="kreate-blueprint">
@@ -81,43 +89,29 @@ export const KreateBlueprintSection: React.FC<KreateBlueprintSectionProps> = ({
       </SectionHeaderGroup>
 
       {isSenior ? (
-        seniorTables.length > 0 ? (
-          seniorTables.map(cls => {
-            const c = cls === 11 ? senior!.class11 : senior!.class12;
-            const phases = [
-              ['now', 'Right Now (0–3 Months)'],
-              ['year', `This Academic Year (3–12 Months, covering Class ${cls})`],
-              ['after', cls === 11 ? 'After Class 11 (13–24 Months)' : 'After Class 12 (1–3 Years)'],
-            ] as const;
-            return (
-              <React.Fragment key={cls}>
-                <TextCardTitle>Class {cls}</TextCardTitle>
-                <ReportGrid $cols={3}>
-                  {phases.map(([key, label]) => (
-                    <RoadmapPhaseCard key={key}>
-                      <PhaseBadge>{label}</PhaseBadge>
-                      <CareerDetailRow>
-                        <CareerDetailLabel>Skills to Build</CareerDetailLabel>
-                        <CareerDetailValue>{c[key]?.skills}</CareerDetailValue>
-                      </CareerDetailRow>
-                      <CareerDetailRow>
-                        <CareerDetailLabel>Activities / Exams</CareerDetailLabel>
-                        <CareerDetailValue>{c[key]?.activities}</CareerDetailValue>
-                      </CareerDetailRow>
-                      <CareerDetailRow>
-                        <CareerDetailLabel>Entrance Exams to Watch</CareerDetailLabel>
-                        <CareerDetailValue>{c[key]?.exams}</CareerDetailValue>
-                      </CareerDetailRow>
-                      <CareerDetailRow>
-                        <CareerDetailLabel>Immediate Next Step</CareerDetailLabel>
-                        <CareerDetailValue>{c[key]?.nextStep}</CareerDetailValue>
-                      </CareerDetailRow>
-                    </RoadmapPhaseCard>
-                  ))}
-                </ReportGrid>
-              </React.Fragment>
-            );
-          })
+        seniorFilled ? (
+          <ReportGrid $cols={filledRoadmapColumns(tasks).length}>
+            {filledRoadmapColumns(tasks).map(col => (
+              <RoadmapPhaseCard key={col.label}>
+                <PhaseBadge>{col.label}</PhaseBadge>
+                {col.cells.map(({ cell, label }) => {
+                  const items = roadmapCellTasks(tasks, cell);
+                  return (
+                    <CareerDetailRow key={cell}>
+                      <CareerDetailLabel>{label}</CareerDetailLabel>
+                      <CareerDetailValue>
+                        {items.length ? (
+                          <ul style={{ margin: 0, paddingLeft: 18 }}>
+                            {items.map(t => <li key={t.id}>{t.title}</li>)}
+                          </ul>
+                        ) : '—'}
+                      </CareerDetailValue>
+                    </CareerDetailRow>
+                  );
+                })}
+              </RoadmapPhaseCard>
+            ))}
+          </ReportGrid>
         ) : (
           <EmptyState
             title="Blueprint not filled in yet"
@@ -130,15 +124,15 @@ export const KreateBlueprintSection: React.FC<KreateBlueprintSectionProps> = ({
             <PhaseBadge>Now (Class 9–10)</PhaseBadge>
             <CareerDetailRow>
               <CareerDetailLabel>Skills to Build</CareerDetailLabel>
-              <CareerDetailValue>{roadmapGrid.nowSkills}</CareerDetailValue>
+              <CareerDetailValue>{renderNow('skills', roadmapGrid.nowSkills)}</CareerDetailValue>
             </CareerDetailRow>
             <CareerDetailRow>
               <CareerDetailLabel>Activities to Join</CareerDetailLabel>
-              <CareerDetailValue>{roadmapGrid.nowActivities}</CareerDetailValue>
+              <CareerDetailValue>{renderNow('activities', roadmapGrid.nowActivities)}</CareerDetailValue>
             </CareerDetailRow>
             <CareerDetailRow>
               <CareerDetailLabel>Habits to Develop</CareerDetailLabel>
-              <CareerDetailValue>{roadmapGrid.nowHabits}</CareerDetailValue>
+              <CareerDetailValue>{renderNow('achievements', roadmapGrid.nowHabits)}</CareerDetailValue>
             </CareerDetailRow>
           </RoadmapPhaseCard>
 

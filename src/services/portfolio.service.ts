@@ -3,17 +3,22 @@ import { apiClient } from './api';
 export type PortfolioCategory =
   'certifications' | 'projects' | 'competitions' | 'skills' | 'activities' | 'achievements';
 
+export type PortfolioStatus = 'not_started' | 'in_progress' | 'completed' | 'discontinued';
+
 export interface PortfolioItem {
   id: string;
   category: PortfolioCategory;
   title: string;
   description: string;
   tags: string[];
-  date: string; // YYYY-MM
+  date: string; // YYYY-MM (for counsellor-assigned items: completion month, '' until set)
+  // 'counsellor' = synced from the counsellor chart; the student only edits status + date.
+  source: 'student' | 'counsellor';
+  status: PortfolioStatus | null;
 }
 
-export type PortfolioItemInput = Omit<PortfolioItem, 'id'>;
-export type PortfolioItemPatch = Partial<Pick<PortfolioItem, 'title' | 'description' | 'tags' | 'date'>>;
+export type PortfolioItemInput = Omit<PortfolioItem, 'id' | 'source' | 'status'>;
+export type PortfolioItemPatch = Partial<Pick<PortfolioItem, 'title' | 'description' | 'tags' | 'date' | 'status'>>;
 
 export type WishList = [string, string]; // career card `cardKey`s ('' = empty slot)
 

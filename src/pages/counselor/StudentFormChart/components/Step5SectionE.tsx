@@ -1,10 +1,18 @@
 import React from 'react';
+import { RiAddLine, RiDeleteBinLine, RiEditLine } from 'react-icons/ri';
+import { Button } from '@/components/Button';
+import { Modal } from '@/components/Modal';
 import {
   CounsellorFormChartData,
   RoadmapGridData,
-  SeniorRoadmap,
-  SeniorRoadmapPhaseKey,
-  SeniorRoadmapFieldKey,
+  RoadmapTask,
+  RoadmapTasks,
+  ROADMAP_SENIOR_COLUMNS,
+  roadmapColumnsFor,
+  roadmapCellTasks,
+  RoadmapSection,
+  taskText,
+  taskFromText,
 } from '@/mocks/studentFormChart.mock';
 import { useIsReadOnly } from '../ReadOnlyContext';
 import {
@@ -25,35 +33,8 @@ interface Step5SectionEProps {
   data: CounsellorFormChartData['sectionE'];
   onChangeGrid: (grid: Partial<RoadmapGridData>) => void;
   isSenior?: boolean;
+  className?: string;
 }
-
-// Class 11 / 12 roadmap: one 3-phase table per class, each with the same four rows.
-const SENIOR_PHASES: Record<'class11' | 'class12', { key: SeniorRoadmapPhaseKey; label: string }[]> = {
-  class11: [
-    { key: 'now', label: 'Right Now (0–3 Months)' },
-    { key: 'year', label: 'This Academic Year (3–12 Months, covering Class 11)' },
-    { key: 'after', label: 'After Class 11 (13–24 Months)' },
-  ],
-  class12: [
-    { key: 'now', label: 'Right Now (0–3 Months)' },
-    { key: 'year', label: 'This Academic Year (3–12 Months, covering Class 12)' },
-    { key: 'after', label: 'After Class 12' },
-  ],
-};
-
-const SENIOR_FIELDS: { key: SeniorRoadmapFieldKey; label: string }[] = [
-  { key: 'skills', label: 'Skills to Build' },
-  { key: 'activities', label: 'Activities / Exams' },
-  { key: 'exams', label: 'Entrance Exams to Watch' },
-  { key: 'nextStep', label: 'Immediate Next Step' },
-];
-
-const emptyPhase = () => ({ skills: '', activities: '', exams: '', nextStep: '' });
-const emptySeniorRoadmap = (): SeniorRoadmap => ({
-  class11: { now: emptyPhase(), year: emptyPhase(), after: emptyPhase() },
-  class12: { now: emptyPhase(), year: emptyPhase(), after: emptyPhase() },
-});
-
 
 // FormTextarea plus a print-only copy of its text, so long entries aren't clipped in the PDF.
 const RoadmapTextarea: React.FC<React.TextareaHTMLAttributes<HTMLTextAreaElement>> = props => (
@@ -63,24 +44,256 @@ const RoadmapTextarea: React.FC<React.TextareaHTMLAttributes<HTMLTextAreaElement
   </>
 );
 
+const emptyTasks = (): RoadmapTasks => ({ skillsActivitiesHabits: [], certificationsProjectsCompetitions: [] });
+
+const iconBtn: React.CSSProperties = {
+  border: 'none',
+  background: 'none',
+  cursor: 'pointer',
+  padding: 2,
+  display: 'inline-flex',
+  alignItems: 'center',
+};
+
+// Class 9-10 NOW column: the three items are task lists (category = Career Portfolio tab).
+const NOW_CELLS = [
+  { category: 'skills', label: 'Skills to Build' },
+  { category: 'activities', label: 'Activities to Join' },
+  { category: 'achievements', label: 'Habits to Develop' },
+];
+const nowTasks = (tasks: RoadmapTasks, category: string) =>
+  tasks.skillsActivitiesHabits.filter(t => t.category === category && !t.cell && t.title.trim());
+
+interface NowDraft {
+  id: string;
+  category: string;
+  text: string;
+  tags: string;
+  isNew: boolean;
+}
+
+interface Draft {
+  id: string;
+  cell: RoadmapSection;
+  text: string;
+  tags: string;
+  isNew: boolean;
+}
+
+const emptyTasksFrom = (t: RoadmapTasks | undefined): RoadmapTasks => t ?? emptyTasks();
+
+// Class 11/12 roadmap: a column per phase (Class 11 hidden for Class 12 students), four sections each. Each section lists its entries as
+// bullets (edit / delete beside each); "+" on a section opens a popup to add one.
+const SeniorRoadmapGrid: React.FC<{ tasks: RoadmapTasks; onChange: (t: RoadmapTasks) => void; className?: string }> = ({
+  tasks,
+  onChange,
+  className,
+}) => {
+  const columns = roadmapColumnsFor(className);
+  const isReadOnly = useIsReadOnly();
+  const [draft, setDraft] = React.useState<Draft | null>(null);
+
+  const openNew = (cell: RoadmapSection) =>
+    setDraft({ id: `task-${Date.now()}`, cell, text: '', tags: '', isNew: true });
+  const openEdit = (t: RoadmapTask) =>
+    setDraft({ id: t.id, cell: t.cell as RoadmapSection, text: taskText(t), tags: t.tags, isNew: false });
+  const remove = (id: string) =>
+    onChange({
+      skillsActivitiesHabits: tasks.skillsActivitiesHabits.filter(t => t.id !== id),
+      certificationsProjectsCompetitions: tasks.certificationsProjectsCompetitions.filter(t => t.id !== id),
+    });
+  const save = () => {
+    if (!draft) return;
+    const { title, actionPlan } = taskFromText(draft.text);
+    if (!title) return;
+        // Each field lands in a Career Portfolio tab, where the student tracks its status.
+    const category = draft.cell.endsWith('Skills')
+      ? 'skills'
+      : draft.cell.endsWith('Activities')
+        ? 'activities'
+        : draft.cell.endsWith('Exams')
+          ? 'competitions'
+          : 'achievements';
+    const row: RoadmapTask = {
+      id: draft.id,
+      title,
+      actionPlan,
+      tags: draft.tags,
+      cell: draft.cell,
+      category,
+    };
+    const rest: RoadmapTasks = {
+      skillsActivitiesHabits: tasks.skillsActivitiesHabits.filter(t => t.id !== draft.id),
+      certificationsProjectsCompetitions: tasks.certificationsProjectsCompetitions.filter(t => t.id !== draft.id),
+    };
+    const key: keyof RoadmapTasks =
+      category === 'competitions' ? 'certificationsProjectsCompetitions' : 'skillsActivitiesHabits';
+    const existing = tasks[key].findIndex(t => t.id === draft.id);
+    onChange({
+      ...rest,
+      [key]: existing >= 0 ? tasks[key].map(t => (t.id === draft.id ? row : t)) : [...rest[key], row],
+    });
+    setDraft(null);
+  };
+
+  const rows = [0, 1, 2, 3];
+  return (
+    <>
+      <SectionBlock>
+        <SectionBlockTitle>Strategic Roadmap</SectionBlockTitle>
+        <Roadmap3x3Grid style={{ gridTemplateColumns: `repeat(${columns.length}, 1fr)` }}>
+          {columns.map(col => (
+            <RoadmapColumnHeader key={col.label}>{col.label}</RoadmapColumnHeader>
+          ))}
+          {rows.map(i =>
+            columns.map(col => {
+              const { cell, label } = col.cells[i];
+              const items = roadmapCellTasks(tasks, cell);
+              return (
+                <RoadmapCell key={cell}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <RoadmapCellLabel>{label}</RoadmapCellLabel>
+                    {!isReadOnly && (
+                      <button type="button" aria-label={`Add to ${label}`} title="Add" style={{ ...iconBtn, color: '#5B2A86' }} onClick={() => openNew(cell)}>
+                        <RiAddLine size={20} />
+                      </button>
+                    )}
+                  </div>
+                  {items.length ? (
+                    <ul style={{ margin: 0, paddingLeft: 18 }}>
+                      {items.map(t => (
+                        <li key={t.id}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            {t.title}
+                            {!isReadOnly && (
+                              <>
+                                <button type="button" aria-label="Edit" title="Edit" style={{ ...iconBtn, color: '#4B5563' }} onClick={() => openEdit(t)}>
+                                  <RiEditLine size={15} />
+                                </button>
+                                <button type="button" aria-label="Delete" title="Delete" style={{ ...iconBtn, color: '#B91C1C' }} onClick={() => remove(t.id)}>
+                                  <RiDeleteBinLine size={15} />
+                                </button>
+                              </>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div style={{ color: '#9CA3AF' }}>—</div>
+                  )}
+                </RoadmapCell>
+              );
+            })
+          )}
+        </Roadmap3x3Grid>
+      </SectionBlock>
+
+      <Modal
+        isOpen={!!draft && !isReadOnly}
+        onClose={() => setDraft(null)}
+        title={draft ? `${draft.isNew ? 'Add' : 'Edit'} · ${(() => { const col = ROADMAP_SENIOR_COLUMNS.find(c => c.cells.some(x => x.cell === draft.cell)); return col ? `${col.label} · ${col.cells.find(x => x.cell === draft.cell)?.label}` : ''; })()}` : ''}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDraft(null)}>Cancel</Button>
+            <Button onClick={save} disabled={!draft || !taskFromText(draft.text).title}>
+              {draft?.isNew ? 'Add' : 'Save'}
+            </Button>
+          </>
+        }
+      >
+        {draft && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <RoadmapCellLabel>Task (title on the first line, then details)</RoadmapCellLabel>
+            <RoadmapTextarea
+              value={draft.text}
+              onChange={e => setDraft({ ...draft, text: e.target.value })}
+              placeholder="First line is the task title; add details below..."
+            />
+            <RoadmapCellLabel>Tags</RoadmapCellLabel>
+            <FormInput
+              value={draft.tags}
+              onChange={e => setDraft({ ...draft, tags: e.target.value })}
+              placeholder="Comma-separated tags"
+            />
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+};
+
 export const Step5SectionE: React.FC<Step5SectionEProps> = ({
   data,
   onChangeGrid,
   isSenior = false,
+  className,
 }) => {
   const { roadmapGrid } = data;
   const isReadOnly = useIsReadOnly();
-  const senior: SeniorRoadmap = roadmapGrid.senior ?? emptySeniorRoadmap();
-
-  const setSeniorField = (
-    cls: 'class11' | 'class12',
-    phase: SeniorRoadmapPhaseKey,
-    field: SeniorRoadmapFieldKey,
-    value: string
-  ) =>
-    onChangeGrid({
-      senior: { ...senior, [cls]: { ...senior[cls], [phase]: { ...senior[cls][phase], [field]: value } } },
+  const [nowDraft, setNowDraft] = React.useState<NowDraft | null>(null);
+  const allTasks = emptyTasksFrom(roadmapGrid.tasks);
+  const setTasks = (tasks: RoadmapTasks) => onChangeGrid({ tasks });
+  const removeNow = (id: string) =>
+    setTasks({ ...allTasks, skillsActivitiesHabits: allTasks.skillsActivitiesHabits.filter(t => t.id !== id) });
+  const saveNow = () => {
+    if (!nowDraft) return;
+    const { title, actionPlan } = taskFromText(nowDraft.text);
+    if (!title) return;
+    const row: RoadmapTask = { id: nowDraft.id, title, actionPlan, tags: nowDraft.tags, category: nowDraft.category };
+    const list = allTasks.skillsActivitiesHabits;
+    setTasks({
+      ...allTasks,
+      skillsActivitiesHabits: list.some(t => t.id === row.id) ? list.map(t => (t.id === row.id ? row : t)) : [...list, row],
     });
+    setNowDraft(null);
+  };
+  const renderNowCell = (category: string) => {
+    const label = NOW_CELLS.find(c => c.category === category)!.label;
+    const items = nowTasks(allTasks, category);
+    return (
+      <RoadmapCell>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <RoadmapCellLabel>{label}</RoadmapCellLabel>
+          {!isReadOnly && (
+            <button
+              type="button"
+              aria-label={`Add to ${label}`}
+              title="Add"
+              style={{ ...iconBtn, color: '#5B2A86' }}
+              onClick={() => setNowDraft({ id: `task-${Date.now()}`, category, text: '', tags: '', isNew: true })}
+            >
+              <RiAddLine size={20} />
+            </button>
+          )}
+        </div>
+        {items.length ? (
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {items.map(t => (
+              <li key={t.id}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  {t.title}
+                  {!isReadOnly && (
+                    <>
+                      <button type="button" aria-label="Edit" title="Edit" style={{ ...iconBtn, color: '#4B5563' }}
+                        onClick={() => setNowDraft({ id: t.id, category, text: taskText(t), tags: t.tags, isNew: false })}>
+                        <RiEditLine size={15} />
+                      </button>
+                      <button type="button" aria-label="Delete" title="Delete" style={{ ...iconBtn, color: '#B91C1C' }} onClick={() => removeNow(t.id)}>
+                        <RiDeleteBinLine size={15} />
+                      </button>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div style={{ color: '#9CA3AF' }}>—</div>
+        )}
+      </RoadmapCell>
+    );
+  };
 
   if (isSenior) {
     return (
@@ -89,35 +302,11 @@ export const Step5SectionE: React.FC<Step5SectionEProps> = ({
           <StepHeaderTitle>Roadmap</StepHeaderTitle>
         </StepHeaderCard>
 
-        {(['class11', 'class12'] as const).map(cls => {
-          const filled = SENIOR_PHASES[cls].some(ph =>
-            SENIOR_FIELDS.some(f => senior[cls][ph.key][f.key].trim())
-          );
-          // Whichever class table is filled is the only one that reaches the final report.
-          if (isReadOnly && !filled) return null;
-          return (
-            <SectionBlock key={cls}>
-              <SectionBlockTitle>{cls === 'class11' ? 'Class 11' : 'Class 12'}</SectionBlockTitle>
-              <Roadmap3x3Grid>
-                {SENIOR_PHASES[cls].map(ph => (
-                  <RoadmapColumnHeader key={ph.key}>{ph.label}</RoadmapColumnHeader>
-                ))}
-                {SENIOR_FIELDS.map(f =>
-                  SENIOR_PHASES[cls].map(ph => (
-                    <RoadmapCell key={`${f.key}-${ph.key}`}>
-                      <RoadmapCellLabel>{f.label}</RoadmapCellLabel>
-                      <RoadmapTextarea
-                        value={senior[cls][ph.key][f.key]}
-                        onChange={e => setSeniorField(cls, ph.key, f.key, e.target.value)}
-                        placeholder={`Enter ${f.label.toLowerCase()}...`}
-                      />
-                    </RoadmapCell>
-                  ))
-                )}
-              </Roadmap3x3Grid>
-            </SectionBlock>
-          );
-        })}
+        <SeniorRoadmapGrid
+          tasks={emptyTasksFrom(roadmapGrid.tasks)}
+          onChange={tasks => onChangeGrid({ tasks })}
+          className={className}
+        />
       </>
     );
   }
@@ -139,14 +328,7 @@ export const Step5SectionE: React.FC<Step5SectionEProps> = ({
           <RoadmapColumnHeader>After Class 12</RoadmapColumnHeader>
 
           {/* Row 1 */}
-          <RoadmapCell>
-            <RoadmapCellLabel>Skills to Build</RoadmapCellLabel>
-            <RoadmapTextarea
-              value={roadmapGrid.nowSkills}
-              onChange={e => onChangeGrid({ nowSkills: e.target.value })}
-              placeholder="e.g. Python, Speed Math..."
-            />
-          </RoadmapCell>
+          {renderNowCell('skills')}
           <RoadmapCell>
             <RoadmapCellLabel>Stream to Choose</RoadmapCellLabel>
             <FormInput
@@ -165,14 +347,7 @@ export const Step5SectionE: React.FC<Step5SectionEProps> = ({
           </RoadmapCell>
 
           {/* Row 2 */}
-          <RoadmapCell>
-            <RoadmapCellLabel>Activities to Join</RoadmapCellLabel>
-            <RoadmapTextarea
-              value={roadmapGrid.nowActivities}
-              onChange={e => onChangeGrid({ nowActivities: e.target.value })}
-              placeholder="e.g. Robotics Club, Olympiad..."
-            />
-          </RoadmapCell>
+          {renderNowCell('activities')}
           <RoadmapCell>
             <RoadmapCellLabel>Exams to Watch</RoadmapCellLabel>
             <RoadmapTextarea
@@ -191,14 +366,7 @@ export const Step5SectionE: React.FC<Step5SectionEProps> = ({
           </RoadmapCell>
 
           {/* Row 3 */}
-          <RoadmapCell>
-            <RoadmapCellLabel>Habits to Develop</RoadmapCellLabel>
-            <RoadmapTextarea
-              value={roadmapGrid.nowHabits}
-              onChange={e => onChangeGrid({ nowHabits: e.target.value })}
-              placeholder="e.g. Time blocking, logic puzzles..."
-            />
-          </RoadmapCell>
+          {renderNowCell('achievements')}
           <RoadmapCell>
             <RoadmapCellLabel>Electives to Pick</RoadmapCellLabel>
             <RoadmapTextarea
@@ -218,7 +386,36 @@ export const Step5SectionE: React.FC<Step5SectionEProps> = ({
         </Roadmap3x3Grid>
       </SectionBlock>
 
-
+      <Modal
+        isOpen={!!nowDraft && !isReadOnly}
+        onClose={() => setNowDraft(null)}
+        title={nowDraft ? `${nowDraft.isNew ? 'Add' : 'Edit'} · ${NOW_CELLS.find(c => c.category === nowDraft.category)?.label ?? ''}` : ''}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setNowDraft(null)}>Cancel</Button>
+            <Button onClick={saveNow} disabled={!nowDraft || !taskFromText(nowDraft.text).title}>
+              {nowDraft?.isNew ? 'Add' : 'Save'}
+            </Button>
+          </>
+        }
+      >
+        {nowDraft && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <RoadmapCellLabel>Task (title on the first line, then details)</RoadmapCellLabel>
+            <RoadmapTextarea
+              value={nowDraft.text}
+              onChange={e => setNowDraft({ ...nowDraft, text: e.target.value })}
+              placeholder="First line is the task title; add details below..."
+            />
+            <RoadmapCellLabel>Tags</RoadmapCellLabel>
+            <FormInput
+              value={nowDraft.tags}
+              onChange={e => setNowDraft({ ...nowDraft, tags: e.target.value })}
+              placeholder="Comma-separated tags"
+            />
+          </div>
+        )}
+      </Modal>
     </>
   );
 };

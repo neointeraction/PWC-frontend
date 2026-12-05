@@ -22,7 +22,7 @@ import {
   PortfolioItem,
 } from '@/services/portfolio.service';
 import { getApiErrorMessage } from '@/utils';
-import { PORTFOLIO_CATEGORIES, getCategory } from './portfolioConfig';
+import { PORTFOLIO_CATEGORIES, PORTFOLIO_STATUSES, getCategory } from './portfolioConfig';
 import { PortfolioItemModal } from './PortfolioItemModal';
 
 // UI mockup — student's Career Portfolio. Text-only entries (no image upload by design).
@@ -331,7 +331,7 @@ export const CareerPortfolioPage: React.FC = () => {
     <Container>
       <PageHeader
         title="My Career Portfolio"
-        subtitle="Showcase your learning, projects, skills and achievements in one place."
+        subtitle="Showcase your learning, projects, skills and habits in one place."
         breadcrumbs={[
           { label: 'Dashboard', href: ROUTES.STUDENT_PORTAL },
           { label: 'Career Portfolio' },
@@ -380,9 +380,11 @@ export const CareerPortfolioPage: React.FC = () => {
                 <button type="button" aria-label="Edit" onClick={() => openEdit(item)}>
                   <RiPencilLine size={13} />
                 </button>
-                <button type="button" aria-label="Delete" onClick={() => setDeleting(item)}>
-                  <RiDeleteBinLine size={13} />
-                </button>
+                {item.source !== 'counsellor' && (
+                  <button type="button" aria-label="Delete" onClick={() => setDeleting(item)}>
+                    <RiDeleteBinLine size={13} />
+                  </button>
+                )}
               </SkillChip>
             ))}
           </SkillCloud>
@@ -393,7 +395,6 @@ export const CareerPortfolioPage: React.FC = () => {
                 <RowIcon>{category.icon(24)}</RowIcon>
                 <RowMain>
                   <h3>{item.title}</h3>
-                  {item.description && <p>{item.description}</p>}
                   {item.tags.length > 0 && (
                     <Tags>
                       {item.tags.map((t, i) => (
@@ -405,20 +406,29 @@ export const CareerPortfolioPage: React.FC = () => {
                   )}
                 </RowMain>
                 <DateCell>
-                  <RiCalendarLine size={14} /> {dayjs(`${item.date}-01`).format('MMM YYYY')}
+                  {item.source === 'counsellor' && item.status && (
+                    <>{PORTFOLIO_STATUSES.find(st => st.id === item.status)?.label}{item.date ? ' · ' : ''}</>
+                  )}
+                  {item.date && (
+                    <>
+                      <RiCalendarLine size={14} /> {dayjs(`${item.date}-01`).format('MMM YYYY')}
+                    </>
+                  )}
                 </DateCell>
                 <Actions>
                   <IconBtn type="button" aria-label="Edit" onClick={() => openEdit(item)}>
                     <RiPencilLine size={16} />
                   </IconBtn>
-                  <IconBtn
-                    type="button"
-                    $danger
-                    aria-label="Delete"
-                    onClick={() => setDeleting(item)}
-                  >
-                    <RiDeleteBinLine size={16} />
-                  </IconBtn>
+                  {item.source !== 'counsellor' && (
+                    <IconBtn
+                      type="button"
+                      $danger
+                      aria-label="Delete"
+                      onClick={() => setDeleting(item)}
+                    >
+                      <RiDeleteBinLine size={16} />
+                    </IconBtn>
+                  )}
                 </Actions>
               </Row>
             ))}
@@ -432,8 +442,10 @@ export const CareerPortfolioPage: React.FC = () => {
         editing={editing}
         onClose={() => setIsModalOpen(false)}
         onSave={draft => {
-          if (editing) updateItem.mutate({ id: editing.id, ...draft });
-          else addItem.mutate({ ...draft, category: active });
+          if (editing?.source === 'counsellor')
+            updateItem.mutate({ id: editing.id, date: draft.date, status: draft.status ?? 'not_started' });
+          else if (editing) updateItem.mutate({ id: editing.id, title: draft.title, description: draft.description, tags: draft.tags, date: draft.date });
+          else addItem.mutate({ title: draft.title, description: draft.description, tags: draft.tags, date: draft.date, category: active });
         }}
       />
 

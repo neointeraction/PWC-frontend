@@ -7,7 +7,7 @@ import {
   RiTeamLine,
   RiMedalLine,
 } from 'react-icons/ri';
-import { PortfolioCategory } from '@/services/portfolio.service';
+import { PortfolioCategory, PortfolioStatus } from '@/services/portfolio.service';
 
 export interface CategoryConfig {
   id: PortfolioCategory;
@@ -64,13 +64,20 @@ export const PORTFOLIO_CATEGORIES: CategoryConfig[] = [
   },
   {
     id: 'achievements',
-    label: 'Achievements',
-    singular: 'Achievement',
+    label: 'Habits',
+    singular: 'Habit',
     icon: (s = 20) => <RiMedalLine size={s} />,
-    titlePlaceholder: 'e.g. Math Olympiad – Silver Medal',
-    descriptionPlaceholder: 'What did you achieve?',
+    titlePlaceholder: 'e.g. Read for 30 minutes daily',
+    descriptionPlaceholder: 'What is the habit and how often do you do it?',
   },
 ];
 
 export const getCategory = (id: PortfolioCategory) =>
   PORTFOLIO_CATEGORIES.find(c => c.id === id) || PORTFOLIO_CATEGORIES[0];
+
+export const PORTFOLIO_STATUSES: { id: PortfolioStatus; label: string }[] = [
+  { id: 'not_started', label: 'Not Started' },
+  { id: 'in_progress', label: 'In Progress' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'discontinued', label: 'Discontinued' },
+];

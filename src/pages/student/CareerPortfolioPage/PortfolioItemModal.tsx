@@ -4,8 +4,8 @@ import { RiCloseLine, RiSave3Line } from 'react-icons/ri';
 import { Modal } from '@/components/Modal';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
-import { PortfolioItem } from '@/services/portfolio.service';
-import { CategoryConfig } from './portfolioConfig';
+import { PortfolioItem, PortfolioStatus } from '@/services/portfolio.service';
+import { CategoryConfig, PORTFOLIO_STATUSES } from './portfolioConfig';
 
 const Body = styled.div`
   display: flex;
@@ -76,8 +76,15 @@ const TagChip = styled.span`
   }
 `;
 
-const DateInput = styled.input`
-  width: 200px;
+const DateRow = styled.div`
+  display: flex;
+  gap: 8px;
+`;
+
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+const DateInput = styled.select`
+  width: 150px;
   padding: 9px 12px;
   font: inherit;
   font-size: ${({ theme }) => theme.fontSize.base};
@@ -92,13 +99,16 @@ const DateInput = styled.input`
   }
 `;
 
-type Draft = Omit<PortfolioItem, 'id' | 'category'>;
+export type Draft = Pick<PortfolioItem, 'title' | 'description' | 'tags' | 'date'> & {
+  status: PortfolioStatus | null;
+};
 
 const emptyDraft = (): Draft => ({
   title: '',
   description: '',
   tags: [],
   date: new Date().toISOString().slice(0, 7),
+  status: null,
 });
 
 interface PortfolioItemModalProps {
@@ -129,6 +139,7 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
               description: editing.description,
               tags: editing.tags,
               date: editing.date,
+              status: editing.status,
             }
           : emptyDraft()
       );
@@ -136,6 +147,9 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
       setTitleError('');
     }
   }, [isOpen, editing]);
+
+  // Counsellor-assigned entries: only status + completion month are the student's to edit.
+  const locked = editing?.source === 'counsellor';
 
   const addTag = () => {
     const t = tagInput.trim().replace(/,$/, '');
@@ -177,6 +191,7 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
           placeholder={category.titlePlaceholder}
           value={draft.title}
           maxLength={80}
+          disabled={locked}
           error={titleError}
           onChange={e => {
             setDraft(d => ({ ...d, title: e.target.value }));
@@ -191,11 +206,12 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
             placeholder={category.descriptionPlaceholder}
             value={draft.description}
             maxLength={240}
+            disabled={locked}
             onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
           />
         </div>
 
-        {!category.compact && (
+        {!category.compact && !locked && (
           <div>
             <Input
               label="Tags"
@@ -229,14 +245,59 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
           </div>
         )}
 
+        {locked && (
+          <div>
+            <Label htmlFor="pf-status">Status</Label>
+            <DateInput
+              id="pf-status"
+              value={draft.status ?? 'not_started'}
+              onChange={e => setDraft(d => ({ ...d, status: e.target.value as PortfolioStatus }))}
+            >
+              {PORTFOLIO_STATUSES.map(st => (
+                <option key={st.id} value={st.id}>{st.label}</option>
+              ))}
+            </DateInput>
+          </div>
+        )}
+
         <div>
-          <Label htmlFor="pf-date">Month</Label>
-          <DateInput
-            id="pf-date"
-            type="month"
-            value={draft.date}
-            onChange={e => setDraft(d => ({ ...d, date: e.target.value }))}
-          />
+          <Label htmlFor="pf-date">{locked ? 'Date of Completion' : 'Month'}</Label>
+          <DateRow>
+            <DateInput
+              id="pf-date"
+              aria-label="Month"
+              value={draft.date.slice(5, 7)}
+              onChange={e =>
+                setDraft(d => ({
+                  ...d,
+                  date: e.target.value
+                    ? `${d.date.slice(0, 4) || String(new Date().getFullYear())}-${e.target.value}`
+                    : '',
+                }))
+              }
+            >
+              {locked && <option value="">Month</option>}
+              {MONTHS.map((m, i) => (
+                <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>
+              ))}
+            </DateInput>
+            <DateInput
+              aria-label="Year"
+              style={{ width: 100 }}
+              value={draft.date.slice(0, 4)}
+              onChange={e =>
+                setDraft(d => ({
+                  ...d,
+                  date: e.target.value ? `${e.target.value}-${d.date.slice(5, 7) || '01'}` : '',
+                }))
+              }
+            >
+              {locked && <option value="">Year</option>}
+              {Array.from({ length: 31 }, (_, i) => new Date().getFullYear() + 1 - i).map(y => (
+                <option key={y} value={String(y)}>{y}</option>
+              ))}
+            </DateInput>
+          </DateRow>
         </div>
       </Body>
     </Modal>

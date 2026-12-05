@@ -216,6 +216,69 @@ export interface RoadmapGridData {
   // Class 11 / 12 students: one 3-phase table per class. Local state only until the
   // backend persists it; the phases a counsellor leaves blank are left out of the report.
   senior?: SeniorRoadmap;
+  // Counsellor-assigned portfolio tasks. Status / date of completion are filled in by the
+  // student on the Career Portfolio page, so they are not part of this chart.
+  tasks?: RoadmapTasks;
+}
+
+// Class 11/12 roadmap (per the counsellor form chart): three phases (Class 11, Class 12,
+// After Class 12), each with the same four fields. An entry is a RoadmapTask tagged with its `cell`.
+const ROADMAP_FIELDS = [
+  { suffix: 'Skills', label: 'Skills to Build' },
+  { suffix: 'Activities', label: 'Activities / Exams' },
+  { suffix: 'Exams', label: 'Entrance Exams to Watch' },
+  { suffix: 'NextStep', label: 'Immediate Next Step' },
+] as const;
+type RoadmapPhasePrefix = 'c11' | 'c12' | 'after';
+export type RoadmapSection = `${RoadmapPhasePrefix}${(typeof ROADMAP_FIELDS)[number]['suffix']}`;
+const roadmapColumn = (key: 'class11' | 'class12' | 'after', prefix: RoadmapPhasePrefix, label: string) => ({
+  key,
+  label,
+  cells: ROADMAP_FIELDS.map(f => ({ cell: `${prefix}${f.suffix}` as RoadmapSection, label: f.label })),
+});
+export const ROADMAP_SENIOR_COLUMNS = [
+  roadmapColumn('class11', 'c11', 'Class 11'),
+  roadmapColumn('class12', 'c12', 'Class 12'),
+  roadmapColumn('after', 'after', 'After Class 12'),
+];
+export type RoadmapColumn = (typeof ROADMAP_SENIOR_COLUMNS)[number];
+// Class 12 students skip the Class 11 section.
+export const roadmapColumnsFor = (className?: string): RoadmapColumn[] =>
+  /\b(12|XII)\b/i.test(className ?? '') ? ROADMAP_SENIOR_COLUMNS.slice(1) : ROADMAP_SENIOR_COLUMNS;
+export const roadmapCellTasks = (tasks: Partial<RoadmapTasks> | undefined, cell: RoadmapSection): RoadmapTask[] =>
+  [...(tasks?.skillsActivitiesHabits ?? []), ...(tasks?.certificationsProjectsCompetitions ?? [])].filter(
+    t => t.cell === cell && t.title.trim()
+  );
+// Class 9-10 "Now" column: tasks without a roadmap `cell`, grouped by Career Portfolio category.
+export const roadmapNowTasks = (tasks: Partial<RoadmapTasks> | undefined, category: string): RoadmapTask[] =>
+  (tasks?.skillsActivitiesHabits ?? []).filter(t => t.category === category && !t.cell && t.title.trim());
+export const hasRoadmapTasks = (tasks: Partial<RoadmapTasks> | undefined) =>
+  ROADMAP_SENIOR_COLUMNS.some(c => c.cells.some(x => roadmapCellTasks(tasks, x.cell).length > 0));
+// Reports only show the phases the counsellor actually filled in.
+export const filledRoadmapColumns = (tasks: Partial<RoadmapTasks> | undefined): RoadmapColumn[] =>
+  ROADMAP_SENIOR_COLUMNS.filter(c => c.cells.some(x => roadmapCellTasks(tasks, x.cell).length > 0));
+
+// A task is one free-text box: first line = title, the whole text = actionPlan.
+export const taskText = (t: { title: string; actionPlan: string }) =>
+  t.actionPlan.split('\n')[0].trim() === t.title.trim() && t.title.trim()
+    ? t.actionPlan
+    : [t.title, t.actionPlan].filter(Boolean).join('\n');
+export const taskFromText = (text: string) => ({
+  title: (text.split('\n').find(l => l.trim()) ?? '').trim(),
+  actionPlan: text,
+});
+
+export interface RoadmapTask {
+  id: string;
+  title: string;
+  actionPlan: string;
+  tags: string; // comma-separated
+  category?: string; // Career Portfolio tab the task lands in
+  cell?: RoadmapSection; // Class 11/12 roadmap section the entry belongs to
+}
+export interface RoadmapTasks {
+  skillsActivitiesHabits: RoadmapTask[];
+  certificationsProjectsCompetitions: RoadmapTask[];
 }
 
 export type SeniorRoadmapPhaseKey = 'now' | 'year' | 'after';

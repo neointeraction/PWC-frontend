@@ -2,7 +2,7 @@ import React from 'react';
 import { StudentCareerIkigaiReportData } from '@/types/studentIkigaiReport.types';
 import { AlignmentRating } from '@/types/counsellorChart.types';
 import { ScriBandGuidance } from '@/types';
-import type { SeniorRoadmap, SeniorRoadmapPhaseKey, SeniorRoadmapFieldKey } from '@/mocks/studentFormChart.mock';
+import { filledRoadmapColumns, roadmapCellTasks, hasRoadmapTasks, type RoadmapTasks } from '@/mocks/studentFormChart.mock';
 import { ALIGNMENT_MEANING } from '@/utils/academicAlignmentGuidance';
 import { getCareerFitGrading, getStreamFitGrading } from '@/utils/careerFitGrading';
 import {
@@ -205,31 +205,9 @@ export const PrintSeniorCareerCompassPage: React.FC<
   </PrintPageChrome>
 );
 
-const PHASES: { key: SeniorRoadmapPhaseKey; label: (cls: 11 | 12) => string }[] = [
-  { key: 'now', label: () => 'Right Now (0–3 Months)' },
-  {
-    key: 'year',
-    label: cls => `This Academic Year (3–12 Months, covering Class ${cls})`,
-  },
-  {
-    key: 'after',
-    label: cls => (cls === 11 ? 'After Class 11 (13–24 Months)' : 'After Class 12 (1–3 Years)'),
-  },
-];
-
-const FIELDS: { key: SeniorRoadmapFieldKey; label: string }[] = [
-  { key: 'skills', label: 'Skills to Build' },
-  { key: 'activities', label: 'Activities / Exams' },
-  { key: 'exams', label: 'Entrance Exams to Watch' },
-  { key: 'nextStep', label: 'Immediate Next Step' },
-];
-
-const isClassFilled = (c: SeniorRoadmap['class11'] | undefined) =>
-  !!c && PHASES.some(p => FIELDS.some(f => c[p.key]?.[f.key]?.trim()));
-
 export const PrintSeniorBlueprintPage: React.FC<
   PageProps & {
-    senior: SeniorRoadmap | undefined;
+    tasks: RoadmapTasks | undefined;
     cards: StudentCareerIkigaiReportData['careerCompass'];
     scri: { band: number | null; bandLabel: string | null } | undefined;
     bandGuidance: ScriBandGuidance[] | undefined;
@@ -237,12 +215,10 @@ export const PrintSeniorBlueprintPage: React.FC<
     notesG: NoteEntry[] | undefined;
     notesH: NoteEntry[] | undefined;
   }
-> = ({ gradeClass, senior, cards, scri, bandGuidance, alignmentRating, notesG, notesH }) => {
+> = ({ gradeClass, tasks, cards, scri, bandGuidance, alignmentRating, notesG, notesH }) => {
   const band = bandGuidance?.find(b => b.band === scri?.band);
   const rating = alignmentRating ?? 'NOT_YET_ASSESSED';
-  const tables = ([11, 12] as const).filter(cls =>
-    isClassFilled(cls === 11 ? senior?.class11 : senior?.class12),
-  );
+  const tables = hasRoadmapTasks(tasks) ? [0] : [];
   const topCareer = cards[0];
 
   return (
@@ -256,43 +232,40 @@ export const PrintSeniorBlueprintPage: React.FC<
           The counsellor hasn&apos;t filled in this student&apos;s kREATE Blueprint yet.
         </PrintPlaceholderNote>
       )}
-      {tables.map(cls => {
-        const data = cls === 11 ? senior!.class11 : senior!.class12;
+      {tables.map(() => {
+        const columns = filledRoadmapColumns(tasks);
         return (
-          <React.Fragment key={cls}>
-            <PrintSectionTitle as="h3" style={{ fontSize: '14px', marginTop: '10px' }}>
-              Class {cls}
-            </PrintSectionTitle>
-            {cls === 12 && (
-              <PrintSectionSubtitle>
-                Class 12 sits one board-exam cycle away from graduation, so the roadmap below
-                shifts from broad exploration toward focused execution — active exam-taking,
-                counselling/admission decisions, and the first steps into college life.
-              </PrintSectionSubtitle>
-            )}
-            <PrintTable>
-              <thead>
-                <tr>
-                  {PHASES.map(p => (
-                    <th key={p.key}>{p.label(cls)}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {FIELDS.map(f => (
-                  <tr key={f.key}>
-                    {PHASES.map(p => (
-                      <td key={p.key}>
-                        <strong>{f.label}</strong>
-                        <br />
-                        {data[p.key]?.[f.key] || '—'}
-                      </td>
-                    ))}
-                  </tr>
+          <PrintTable key="senior-roadmap">
+            <thead>
+              <tr>
+                {columns.map(col => (
+                  <th key={col.label}>{col.label}</th>
                 ))}
-              </tbody>
-            </PrintTable>
-          </React.Fragment>
+              </tr>
+            </thead>
+            <tbody>
+              {[0, 1, 2, 3].map(i => (
+                <tr key={i}>
+                  {columns.map(col => {
+                    const { cell, label } = col.cells[i];
+                    const items = roadmapCellTasks(tasks, cell);
+                    return (
+                      <td key={cell}>
+                        <strong>{label}</strong>
+                        {items.length ? (
+                          <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
+                            {items.map(t => <li key={t.id}>{t.title}</li>)}
+                          </ul>
+                        ) : (
+                          <div>—</div>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </PrintTable>
         );
       })}
 

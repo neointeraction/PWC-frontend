@@ -539,6 +539,7 @@ export const StudentFormChartPage: React.FC = () => {
           {activeStep === 5 && (
             <Step5SectionE
               isSenior={isSenior}
+              className={formData.studentInfo.className}
               data={formData.sectionE}
               onChangeGrid={grid =>
                 setFormData(prev => ({
