@@ -23,6 +23,8 @@ interface ModalProps {
   footer?: React.ReactNode;
   children: React.ReactNode;
   closeOnBackdrop?: boolean;
+  /** Expand the dialog to fill the viewport (minus the overlay padding). */
+  fullscreen?: boolean;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -34,6 +36,7 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   children,
   closeOnBackdrop = true,
+  fullscreen = false,
 }) => {
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -70,7 +73,7 @@ export const Modal: React.FC<ModalProps> = ({
             style={{ width: '100%', display: 'flex', justifyContent: 'center' }}
             onClick={e => e.stopPropagation()}
           >
-            <ModalContainer $size={size}>
+            <ModalContainer $size={size} $fullscreen={fullscreen}>
               {(title || subtitle) && (
                 <ModalHeader>
                   <div>

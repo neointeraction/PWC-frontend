@@ -17,7 +17,10 @@ export const Overlay = styled.div`
   animation: ${fadeIn} 0.15s ease;
 `;
 
-export const ModalContainer = styled.div<{ $size: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' }>`
+export const ModalContainer = styled.div<{
+  $size: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
+  $fullscreen?: boolean;
+}>`
   background-color: ${({ theme }) => theme.colors.surface};
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: ${({ theme }) => theme.borderRadius.xl};
@@ -36,6 +39,14 @@ export const ModalContainer = styled.div<{ $size: 'sm' | 'md' | 'lg' | 'xl' | '2
               ? '1440px'
               : '720px'};
   max-height: 90vh;
+  transition: max-width 0.2s ease, height 0.2s ease;
+  ${({ $fullscreen }) =>
+    $fullscreen &&
+    `
+    max-width: 100%;
+    height: calc(100vh - 48px);
+    max-height: calc(100vh - 48px);
+  `}
   display: flex;
   flex-direction: column;
   overflow: hidden;

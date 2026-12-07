@@ -1,16 +1,16 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import styled from 'styled-components';
-import { RiCalendarLine } from 'react-icons/ri';
+import { RiCalendarLine, RiFullscreenLine, RiFullscreenExitLine } from 'react-icons/ri';
 import { Modal } from '@/components/Modal';
 import { Button } from '@/components/Button';
 import { CareerNewsItem } from '@/mocks/careerNews.mock';
 import { getLinkKind, LINK_META } from './newsLink';
 import { sanitizeHtml } from '@/utils/richText';
 
-const Banner = styled.div`
+const Banner = styled.div<{ $expanded?: boolean }>`
   position: relative;
-  height: 240px;
+  height: ${({ $expanded }) => ($expanded ? '360px' : '240px')};
   margin: -4px 0 18px;
   border-radius: 6px;
   overflow: hidden;
@@ -57,6 +57,13 @@ interface NewsDetailModalProps {
 }
 
 export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, onClose }) => {
+  const [expanded, setExpanded] = useState(false);
+
+  // Each item opens in the default size.
+  useEffect(() => {
+    setExpanded(false);
+  }, [item]);
+
   if (!item) return null;
   const kind = getLinkKind(item.link);
   const meta = LINK_META[kind];
@@ -68,8 +75,17 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, onClose 
       isOpen={Boolean(item)}
       onClose={onClose}
       size="lg"
+      fullscreen={expanded}
       footer={
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', width: '100%' }}>
+          <Button
+            variant="secondary"
+            leftIcon={expanded ? <RiFullscreenExitLine size={16} /> : <RiFullscreenLine size={16} />}
+            onClick={() => setExpanded(v => !v)}
+            style={{ marginRight: 'auto' }}
+          >
+            {expanded ? 'Collapse' : 'Expand'}
+          </Button>
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
@@ -81,7 +97,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, onClose 
         </div>
       }
     >
-      <Banner>
+      <Banner $expanded={expanded}>
         <img src={item.imageUrl} alt="" />
       </Banner>
       <Meta>
