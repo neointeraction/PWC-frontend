@@ -28,6 +28,9 @@ export const SUB_STREAMS_BY_STREAM: Record<AcademicStream, string[]> = {
   ],
 };
 
+// Extra sub-stream choice: the student types their own sub-stream when it isn't listed.
+export const OTHER_SUB_STREAM = 'Others';
+
 // Class 11/12 students must pick a stream. Detected from the class name / cohort code.
 export const requiresStream = (className?: string, cohortCode?: string): boolean =>
   /\b(11|12|XI|XII)\b/i.test(className ?? '') || /(^|_)(11|12)(_|$)/.test(cohortCode ?? '');

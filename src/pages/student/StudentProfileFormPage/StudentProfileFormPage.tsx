@@ -21,6 +21,7 @@ import { Select } from '@/components/Select';
 import {
   ACADEMIC_STREAMS,
   SUB_STREAMS_BY_STREAM,
+  OTHER_SUB_STREAM,
   requiresStream,
   AcademicStream,
 } from '@/constants/academicStreams';
@@ -77,6 +78,7 @@ const studentProfileSchema = z.object({
   // ACADEMIC STREAM (Class 11/12 only)
   stream: z.string().optional(),
   subStream: z.string().optional(),
+  subStreamOther: z.string().optional(),
 
   // MOTHER'S DETAILS
   motherFullName: z.string().optional(),
@@ -123,11 +125,13 @@ export const StudentProfileFormPage: React.FC = () => {
       motherEmployer: '',
       stream: '',
       subStream: '',
+      subStreamOther: '',
     },
   });
 
   const needsStream = requiresStream(me?.division?.className, me?.cohort?.code);
   const selectedStream = watch('stream') as AcademicStream | '';
+  const isOtherSubStream = watch('subStream') === OTHER_SUB_STREAM;
 
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [pendingData, setPendingData] = useState<StudentProfileFormData | null>(null);
@@ -135,6 +139,9 @@ export const StudentProfileFormPage: React.FC = () => {
   // Prefill from the logged-in student's real record once it loads.
   useEffect(() => {
     if (!me) return;
+    // A saved sub-stream that isn't in the stream's list was typed via "Others".
+    const knownSubStreams = SUB_STREAMS_BY_STREAM[me.stream as AcademicStream] ?? [];
+    const isCustomSubStream = !!me.subStream && !knownSubStreams.includes(me.subStream);
     reset({
       studentFullName: me.name || '',
       studentMobile: me.mobile || '',
@@ -152,7 +159,8 @@ export const StudentProfileFormPage: React.FC = () => {
       motherOccupation: me.mother?.occupation || '',
       motherEmployer: me.mother?.employer || '',
       stream: me.stream || '',
-      subStream: me.subStream || '',
+      subStream: isCustomSubStream ? OTHER_SUB_STREAM : me.subStream || '',
+      subStreamOther: isCustomSubStream ? me.subStream : '',
     });
   }, [me, reset]);
 
@@ -224,7 +232,13 @@ export const StudentProfileFormPage: React.FC = () => {
       motherName: data.motherFullName?.trim() || undefined,
       motherOccupation: data.motherOccupation?.trim() || undefined,
       motherEmployer: data.motherEmployer?.trim() || undefined,
-      ...(needsStream ? { stream: data.stream, subStream: data.subStream } : {}),
+      ...(needsStream
+        ? {
+            stream: data.stream,
+            subStream:
+              data.subStream === OTHER_SUB_STREAM ? data.subStreamOther?.trim() : data.subStream,
+          }
+        : {}),
     };
   };
 
@@ -236,6 +250,10 @@ export const StudentProfileFormPage: React.FC = () => {
       }
       if (!data.subStream) {
         setError('subStream', { message: 'Please select your sub-stream' });
+        return;
+      }
+      if (data.subStream === OTHER_SUB_STREAM && !data.subStreamOther?.trim()) {
+        setError('subStreamOther', { message: 'Please enter your sub-stream' });
         return;
       }
     }
@@ -500,6 +518,7 @@ export const StudentProfileFormPage: React.FC = () => {
                         onChange={e => {
                           field.onChange(e.target.value);
                           setValue('subStream', '');
+                          setValue('subStreamOther', '');
                         }}
                       />
                     )}
@@ -513,16 +532,30 @@ export const StudentProfileFormPage: React.FC = () => {
                         label="Sub-Stream *"
                         placeholder={selectedStream ? 'Select your sub-stream' : 'Select a stream first'}
                         disabled={!selectedStream}
-                        options={(selectedStream ? SUB_STREAMS_BY_STREAM[selectedStream] ?? [] : []).map(
-                          v => ({ value: v, label: v })
-                        )}
+                        options={(selectedStream
+                          ? [...(SUB_STREAMS_BY_STREAM[selectedStream] ?? []), OTHER_SUB_STREAM]
+                          : []
+                        ).map(v => ({ value: v, label: v }))}
                         value={field.value || ''}
                         error={errors.subStream?.message}
-                        onChange={e => field.onChange(e.target.value)}
+                        onChange={e => {
+                          field.onChange(e.target.value);
+                          if (e.target.value !== OTHER_SUB_STREAM) setValue('subStreamOther', '');
+                        }}
                       />
                     )}
                   />
                 </FormRow>
+                {isOtherSubStream && (
+                  <FormRow>
+                    <Input
+                      label="Your Sub-Stream *"
+                      placeholder="Type your sub-stream"
+                      error={errors.subStreamOther?.message}
+                      {...register('subStreamOther')}
+                    />
+                  </FormRow>
+                )}
               </SectionBody>
             </SectionBlock>
           )}
