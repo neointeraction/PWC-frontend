@@ -1,4 +1,6 @@
 import React from 'react';
+import { CounsellorInsightsCard } from './CounsellorInsightsCard';
+import { pickNotes, SENIOR_STREAM_NOTE_CODES } from './seniorNoteCodes';
 import { RiGitBranchLine } from 'react-icons/ri';
 import { StudentCareerIkigaiReportData } from '@/types/studentIkigaiReport.types';
 import { getStreamFitGrading } from '@/utils/careerFitGrading';
@@ -14,13 +16,16 @@ import {
 } from '../StudentCareerIkigaiReportPage.styles';
 import { ReasoningCards } from './ReasoningCards';
 
+const INSIGHT_GROUPS = [{ prefix: 'E', title: 'What this Tells Us' }] as const;
+
 interface MyStreamFitSectionProps {
   data: StudentCareerIkigaiReportData['streamFit'];
   // Class 11 / 12: only the student's current stream is shown (no alternative streams).
   isSenior?: boolean;
+  notes?: Record<string, string>;
 }
 
-export const MyStreamFitSection: React.FC<MyStreamFitSectionProps> = ({ data, isSenior }) => {
+export const MyStreamFitSection: React.FC<MyStreamFitSectionProps> = ({ data, isSenior, notes = {} }) => {
   const rows = isSenior ? data.table.slice(0, 1) : data.table;
   return (
     <ReportSectionBlock id="stream-fit">
@@ -71,6 +76,10 @@ export const MyStreamFitSection: React.FC<MyStreamFitSectionProps> = ({ data, is
           </TraitMapDataRow>
         ))}
       </TraitMapTableContainer>
+
+      {isSenior && (
+        <CounsellorInsightsCard notes={pickNotes(notes, SENIOR_STREAM_NOTE_CODES)} groups={INSIGHT_GROUPS} />
+      )}
 
       {!isSenior && (
       <ReasoningCards

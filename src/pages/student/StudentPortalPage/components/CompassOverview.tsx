@@ -19,6 +19,10 @@ import {
   RiTrophyFill,
   RiAddLine,
   RiCloseLine,
+  RiGraduationCapLine,
+  RiFlag2Line,
+  RiFileTextLine,
+  RiArrowRightCircleLine,
 } from 'react-icons/ri';
 import { ROUTES } from '@/constants';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -282,10 +286,14 @@ interface WishPick {
 const EMPTY_PICK: WishPick = { cluster: '', industry: '', domain: '', role: '' };
 
 const TASK_CATEGORIES = ['skills', 'activities', 'achievements'];
-const SENIOR_COLORS = [
-  ['#6d28d9', '#f5f3ff'],
-  ['#2563eb', '#eff6ff'],
-  ['#16a34a', '#f0fdf4'],
+// Class 11/12 roadmap: phase headers, and the five sub-headings shown under the selected one.
+const PHASE_ICONS = { class11: RiFocus3Line, class12: RiGraduationCapLine, after: RiFlag2Line };
+const SENIOR_FIELDS = [
+  { suffix: 'Skills', label: 'Skills', Icon: RiStackLine, color: '#6d28d9', bg: '#f5f3ff' },
+  { suffix: 'Activities', label: 'Activities', Icon: RiGroupLine, color: '#2563eb', bg: '#eff6ff' },
+  { suffix: 'Habits', label: 'Habits', Icon: RiSeedlingLine, color: '#16a34a', bg: '#f0fdf4' },
+  { suffix: 'Exams', label: 'Entrance Exams', Icon: RiFileTextLine, color: '#c2410c', bg: '#fff7ed' },
+  { suffix: 'NextStep', label: 'Next Step', Icon: RiArrowRightCircleLine, color: '#0f766e', bg: '#f0fdfa' },
 ];
 
 const WishSelect = styled.select`
@@ -362,6 +370,95 @@ const RoadmapCol = styled.div<{ $color: string; $bg: string }>`
     svg {
       flex-shrink: 0;
       margin-top: 2px;
+      color: ${({ $color }) => $color};
+    }
+  }
+`;
+
+const PhaseTabs = styled.div`
+  display: flex;
+`;
+
+// Chevron-shaped step header; every tab after the first is notched to nest into the previous one.
+const PhaseTab = styled.button<{ $active: boolean }>`
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: ${({ $active }) => ($active ? '#fff' : '#3b0f7a')};
+  background: ${({ $active }) => ($active ? 'linear-gradient(90deg, #3b0f7a, #7c3aed)' : '#ede9fe')};
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
+
+  & + & {
+    margin-left: -8px;
+  }
+
+  &:first-child {
+    border-radius: 8px 0 0 8px;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
+  }
+
+  &:focus-visible {
+    text-decoration: underline;
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+`;
+
+const FieldGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+`;
+
+const FieldCard = styled.div<{ $color: string; $bg: string }>`
+  padding: 10px;
+  border-radius: 8px;
+  background: ${({ $bg }) => $bg};
+
+  h4 {
+    margin: 0 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: ${({ $color }) => $color};
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 12px;
+    line-height: 1.4;
+    color: ${({ theme }) => theme.colors.text};
+    overflow-wrap: anywhere;
+
+    svg {
+      flex-shrink: 0;
       color: ${({ $color }) => $color};
     }
   }
@@ -503,6 +600,9 @@ export const CompassOverview: React.FC = () => {
   // Class 11/12 show the chart's phases (Class 11 is skipped for Class 12 students).
   const isSenior = /\b(11|12|XI|XII)\b/i.test(me?.division?.className ?? '');
   const seniorColumns = roadmapColumnsFor(me?.division?.className);
+  // The first column is the student's current year, so it opens by default.
+  const [phaseKey, setPhaseKey] = React.useState('');
+  const phase = seniorColumns.find(c => c.key === phaseKey) ?? seniorColumns[0];
   const directions = careerCompass.slice(0, 2);
 
   // Wish list can be any career in the library, picked cluster → industry → domain → role.
@@ -708,32 +808,50 @@ export const CompassOverview: React.FC = () => {
             <RiFocus3Line size={22} /> My Development Roadmap
           </BlockTitle>
           {isSenior ? (
-            <RoadmapCols $count={seniorColumns.length}>
-              {seniorColumns.map((col, i) => (
-                <RoadmapCol key={col.key} $color={SENIOR_COLORS[i % 3][0]} $bg={SENIOR_COLORS[i % 3][1]}>
-                  <h4>{col.label}</h4>
-                  {col.cells.map(cell => {
-                    const titles = (summary?.roadmapTasks ?? []).filter(t => t.cell === cell.cell);
-                    return (
-                      <div key={cell.cell} style={{ marginBottom: 8 }}>
-                        <strong style={{ fontSize: 11 }}>{cell.label}</strong>
-                        {titles.length === 0 ? (
-                          <div style={{ fontSize: 12, opacity: 0.6 }}>—</div>
-                        ) : (
-                          <ul>
-                            {titles.map((t, k) => (
-                              <li key={k}>
-                                <RiCheckLine size={12} /> {TASK_CATEGORIES.includes(t.category ?? '') ? t.description || t.title : t.title}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    );
-                  })}
-                </RoadmapCol>
-              ))}
-            </RoadmapCols>
+            <>
+              <PhaseTabs>
+                {seniorColumns.map(col => {
+                  const PhaseIcon = PHASE_ICONS[col.key];
+                  return (
+                    <PhaseTab
+                      key={col.key}
+                      type="button"
+                      $active={col.key === phase.key}
+                      aria-pressed={col.key === phase.key}
+                      onClick={() => setPhaseKey(col.key)}
+                    >
+                      <PhaseIcon size={18} />
+                      {col.label}
+                    </PhaseTab>
+                  );
+                })}
+              </PhaseTabs>
+              <FieldGrid>
+                {SENIOR_FIELDS.map(({ suffix, label, Icon, color, bg }) => {
+                  const cell = phase.cells.find(c => c.cell.endsWith(suffix));
+                  const tasks = (summary?.roadmapTasks ?? []).filter(t => t.cell === cell?.cell);
+                  return (
+                    <FieldCard key={suffix} $color={color} $bg={bg}>
+                      <h4>
+                        <Icon size={16} /> {label} ({tasks.length})
+                      </h4>
+                      {tasks.length === 0 ? (
+                        <div style={{ fontSize: 12, opacity: 0.6 }}>—</div>
+                      ) : (
+                        <ul>
+                          {tasks.map((t, k) => (
+                            <li key={k}>
+                              <Icon size={18} />
+                              {TASK_CATEGORIES.includes(t.category ?? '') ? t.description || t.title : t.title}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </FieldCard>
+                  );
+                })}
+              </FieldGrid>
+            </>
           ) : (
           <RoadmapCols $count={3}>
             <RoadmapCol $color="#6d28d9" $bg="#f5f3ff">
@@ -787,7 +905,8 @@ export const CompassOverview: React.FC = () => {
           <TileGrid>
             {PORTFOLIO_CATEGORIES.map(cat => {
               const catItems = items.filter(i => i.category === cat.id);
-              const inProgress = catItems.filter(i => i.status === 'in_progress').length;
+              // An entry is pending until finished, as on the roadmap beside it.
+              const inProgress = catItems.filter(i => i.status !== 'completed' && i.status !== 'discontinued').length;
               const completed = catItems.filter(i => i.status === 'completed').length;
               return (
                 <Tile

@@ -21,6 +21,7 @@ import { scriBandGuidanceService } from '@/services/scriBandGuidance.service';
 import {
   counsellorChartService,
   mapChartToFormData,
+  refreshCareerTables,
   buildSaveBody,
   emptyFormData,
 } from '@/services/counsellorChart.service';
@@ -182,19 +183,27 @@ export const StudentFormChartPage: React.FC = () => {
     },
   });
 
-  // Amending/reverting a mirror-pair answer re-scores the whole attempt server-side and
-  // returns just the AssessmentResultRow (not the full chart shape), so refetch the
-  // chart itself rather than trying to patch it — the existing effect above then
-  // re-seeds formData from the recomputed report.
+  // Amending/reverting a mirror-pair answer re-scores the whole attempt server-side. Save
+  // pending edits first, then rebuild the saved career tables from the new scores; the
+  // refetch below lets the effect above re-seed formData.
   const mirrorPairMutation = useMutation({
-    mutationFn: (action: { type: 'amend'; questionCode: string; amendedOption: number } | { type: 'revert'; questionCode: string }) =>
-      action.type === 'amend'
-        ? counsellorChartService.amendMirrorPair(studentId!, {
-            questionCode: action.questionCode,
-            amendedOption: action.amendedOption,
-            counsellorId: counselor?.id,
-          })
-        : counsellorChartService.revertMirrorPairAmendment(studentId!, action.questionCode),
+    mutationFn: async (action: { type: 'amend'; questionCode: string; amendedOption: number } | { type: 'revert'; questionCode: string }) => {
+      await counsellorChartService.saveChart(studentId!, buildSaveBody(formData, lastEditedBy));
+      if (action.type === 'amend') {
+        await counsellorChartService.amendMirrorPair(studentId!, {
+          questionCode: action.questionCode,
+          amendedOption: action.amendedOption,
+          counsellorId: counselor?.id,
+        });
+      } else {
+        await counsellorChartService.revertMirrorPairAmendment(studentId!, action.questionCode);
+      }
+      const rescored = await counsellorChartService.getChart(studentId!);
+      await counsellorChartService.saveChart(
+        studentId!,
+        buildSaveBody(refreshCareerTables(rescored, sessionId || studentId!), lastEditedBy)
+      );
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['counsellor-chart', studentId] });
       toast.success('Updated', 'Mirror pair response updated and the assessment re-scored.');

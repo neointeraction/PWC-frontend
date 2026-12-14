@@ -29,6 +29,7 @@ import { useAuthStore } from '@/store';
 import { ROUTES } from '@/constants';
 import { useToast, useCurrentStudent, useNow } from '@/hooks';
 import { studentService, deriveStudentProgress } from '@/services/student.service';
+import { reportsService } from '@/services/reports.service';
 import {
   sessionsService,
   Session,
@@ -104,6 +105,15 @@ export const StudentPortalPage: React.FC = () => {
     queryFn: () => sessionsService.getStudentSessions(me!.id),
     enabled: !!me?.id,
     staleTime: 30_000,
+  });
+
+  // Same query key as CompassOverview, so the two share one request. /summary (not
+  // /assessment) — fetching the full report as a student closes their case.
+  const { data: reportSummary } = useQuery({
+    queryKey: ['student-report-summary', me?.id],
+    queryFn: () => reportsService.getStudentSummary(me!.id),
+    enabled: !!me?.id,
+    staleTime: 60_000,
   });
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -497,6 +507,9 @@ export const StudentPortalPage: React.FC = () => {
         </BannerText>
       </WelcomeBanner>
 
+      {/* kREATE Compass highlights — once Session 2 is done and the counsellor has finalized the report */}
+      {isSession2Completed && reportSummary?.finalized && <CompassOverview />}
+
       {/* DYNAMIC VERTICAL TIMELINE PROGRESS WIDGET */}
       <TimelineWidgetCard>
         <TimelineWidgetHeader>
@@ -784,9 +797,6 @@ export const StudentPortalPage: React.FC = () => {
           </TestWidgetCard>
         );
       })()}
-
-      {/* kREATE Compass highlights — shown once the report is complete */}
-      {isStudentFeedbackSubmitted && <CompassOverview />}
 
       {/* Student Profile Form Modal */}
       <StudentProfileFormModal

@@ -8,6 +8,7 @@ import {
   PrintBody,
 } from '../../StudentCareerIkigaiReportPage.print.styles';
 import { PrintPageChrome } from './PrintPageChrome';
+import { isClass1112 } from '@/utils/classBand';
 import { PrintInsightsSection, NoteEntry } from './PrintInsightsSection';
 
 interface PrintReliabilityPageProps {
@@ -25,6 +26,18 @@ const METRIC_QUESTION: Record<string, string> = {
   HRS: 'Whether you moved through the assessment at a comfortable, thoughtful pace?',
 };
 
+// Class 11 / 12 names the four measures in plain language, in this order.
+const SENIOR_METRICS: [code: string, name: string][] = [
+  ['EIM', 'Consistency Score'],
+  ['ACI', 'Clear Thinking Score'],
+  ['AAI', 'Skill Confidence Score'],
+  ['HRS', 'Natural Pace Score'],
+];
+const seniorMetrics = (metrics: PrintReliabilityPageProps['metrics']) =>
+  SENIOR_METRICS.flatMap(([code, name]) =>
+    metrics.filter(m => m.code === code).map(m => ({ ...m, name })),
+  );
+
 export const PrintReliabilityPage: React.FC<PrintReliabilityPageProps> = ({
   gradeClass,
   metrics,
@@ -40,7 +53,7 @@ export const PrintReliabilityPage: React.FC<PrintReliabilityPageProps> = ({
       responses were.
     </PrintBody>
 
-    {metrics.map(item => (
+    {(isClass1112(gradeClass) ? seniorMetrics(metrics) : metrics).map(item => (
       <div key={item.code}>
         <PrintSectionTitle as="h3" style={{ fontSize: '13px', marginTop: '10px' }}>
           {item.name}

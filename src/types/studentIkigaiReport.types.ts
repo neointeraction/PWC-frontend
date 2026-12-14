@@ -68,6 +68,7 @@ export interface CareerRecommendationCard {
   fitScore: number | null;
   level: string;
   addedByCounsellor: boolean;
+  isManualEntry?: boolean;
 }
 
 export interface StudentCareerIkigaiReportData {

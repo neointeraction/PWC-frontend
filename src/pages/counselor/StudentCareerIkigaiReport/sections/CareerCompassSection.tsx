@@ -1,7 +1,7 @@
 import React from 'react';
 import { RiCompassLine } from 'react-icons/ri';
 import { CareerRecommendationCard as CardType } from '@/types/studentIkigaiReport.types';
-import { getCareerFitGrading } from '@/utils/careerFitGrading';
+import { getCareerFitGrading, getRoleExplanation } from '@/utils/careerFitGrading';
 import { CounsellorInsightsCard } from './CounsellorInsightsCard';
 import { orCompilingData } from './CompilingData';
 import {
@@ -67,7 +67,7 @@ export const CareerCompassSection: React.FC<CareerCompassSectionProps> = ({ card
             <TraitCell style={{ fontWeight: 700 }}>
               {getCareerFitGrading(card.fitScore ?? undefined)?.level || '—'}
             </TraitCell>
-            <TraitCell>{getCareerFitGrading(card.fitScore ?? undefined)?.explanation || '—'}</TraitCell>
+            <TraitCell>{getRoleExplanation(card)}</TraitCell>
           </TraitMapDataRow>
         ))}
       </TraitMapTableContainer>

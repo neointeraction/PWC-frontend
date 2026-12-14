@@ -13,9 +13,10 @@ import {
   PRINT_BACKGROUND_IMAGES,
 } from '../../StudentCareerIkigaiReportPage.print.styles';
 import { PrintCoverPage } from './PrintCoverPage';
+import { PrintBackCoverPage } from './PrintBackCoverPage';
 import { PrintRunningHeader } from './PrintPageChrome';
 import { PrintTocPage } from './PrintTocPage';
-import { PrintAboutPage } from './PrintAboutPage';
+import { PrintAboutPage, PrintStudentLetterPage } from './PrintAboutPage';
 import { PrintChampionProfilePage } from './PrintChampionProfilePage';
 import { PrintTraitMapPage } from './PrintTraitMapPage';
 import { PrintReliabilityPage } from './PrintReliabilityPage';
@@ -32,6 +33,7 @@ import {
   PrintSeniorBlueprintPage,
 } from './PrintSeniorPages';
 import { isClass1112 } from '@/utils/classBand';
+import { SENIOR_GRADUATION_NOTE_CODES, SENIOR_STREAM_NOTE_CODES } from '../seniorNoteCodes';
 import type { RoadmapTasks } from '@/mocks/studentFormChart.mock';
 
 interface PrintReportContentProps {
@@ -55,7 +57,7 @@ const groupNotesByPrefix = (notes: Record<string, string> | undefined) => {
     const prefix = code[0];
     (groups[prefix] ??= []).push({ code, body });
   });
-  Object.values(groups).forEach(list => list.sort((a, b) => a.code.localeCompare(b.code)));
+  Object.values(groups).forEach(list => list.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })));
   return groups;
 };
 
@@ -84,28 +86,78 @@ const MM_TO_PX = 96 / 25.4;
 
 // Every PrintPage starts on a fresh sheet (break-after: page), but a long one (e.g. a big
 // colleges table or insights list) spills onto more than one — so a fixed "one section =
-// one page" numbering drifts. Lays the print tree out off-screen at A4 width, and turns
-// each section's height into how many physical pages it will occupy.
-const measureSectionPageCounts = (root: HTMLElement): number[] => {
-  const pageHeight = PRINT_PAGE_HEIGHT_MM * MM_TO_PX;
-  const usable = pageHeight - PRINT_PAGE_VERTICAL_PADDING_PX;
+// one page" numbering drifts. Height alone isn't enough either: a row or card that can't be
+// split moves whole to the next sheet, leaving a gap behind. measureSection replays that on
+// the off-screen layout, and returns the section's sheet count plus the sheet (0-based) each
+// [data-toc] heading lands on.
+interface SectionMeasure {
+  pages: number;
+  marks: Record<string, number>;
+}
+
+// Boxes the browser won't split across sheets, in document order.
+const unbreakableBoxes = (parent: Element, usable: number): HTMLElement[] =>
+  Array.from(parent.children).flatMap(child => {
+    if (!(child instanceof HTMLElement) || child.tagName === 'THEAD') return [];
+    const style = getComputedStyle(child);
+    if (style.position === 'absolute') return [];
+    const height = child.getBoundingClientRect().height;
+    const isWhole =
+      child.tagName === 'TR' ||
+      style.breakInside.startsWith('avoid') ||
+      // Short leaf blocks (headings, single lines) move as one.
+      (child.children.length === 0 && height <= 40);
+    return isWhole && height <= usable ? [child] : unbreakableBoxes(child, usable);
+  });
+
+const measureSection = (section: HTMLElement, usable: number): SectionMeasure => {
+  const sectionBox = section.getBoundingClientRect();
+  const contentTop = sectionBox.top + parseFloat(getComputedStyle(section).paddingTop);
+  const marks: Record<string, number> = {};
+  const headerPage = new Map<HTMLTableElement, number>();
+  let shift = 0; // gap added so far by boxes pushed to the next sheet
+
+  unbreakableBoxes(section, usable).forEach(el => {
+    const table = el.tagName === 'TR' ? el.closest('table') : null;
+    const headHeight = table?.tHead?.getBoundingClientRect().height ?? 0;
+    const box = el.getBoundingClientRect();
+    // A table's header travels with its first row.
+    const isFirstRow = !!table && (el as HTMLTableRowElement).sectionRowIndex === 0;
+    const top = box.top - contentTop - (isFirstRow ? headHeight : 0);
+    const bottom = box.bottom - contentTop;
+    const sheetEnd = (Math.floor((top + shift + 1) / usable) + 1) * usable;
+    if (bottom + shift > sheetEnd + 1) shift = sheetEnd - top;
+
+    const page = Math.floor((top + shift + 1) / usable);
+    if (table) {
+      // The header row repeats on every sheet the table continues onto.
+      const previous = headerPage.get(table);
+      if (previous !== undefined && page > previous) shift += headHeight;
+      headerPage.set(table, page);
+    }
+    if (el.dataset.toc) marks[el.dataset.toc] = page;
+  });
+
+  const content = sectionBox.height - PRINT_PAGE_VERTICAL_PADDING_PX + shift;
+  // Small tolerance so sub-pixel rounding doesn't add a phantom page.
+  return { pages: Math.max(1, Math.ceil((content - 2) / usable)), marks };
+};
+
+const measureSections = (root: HTMLElement): SectionMeasure[] => {
+  const usable = PRINT_PAGE_HEIGHT_MM * MM_TO_PX - PRINT_PAGE_VERTICAL_PADDING_PX;
   const prevStyle = root.getAttribute('style');
   root.setAttribute(
     'style',
     `display:block;position:absolute;left:-100000px;top:0;width:${PRINT_PAGE_WIDTH_MM}mm;visibility:hidden;`,
   );
   root.dataset.measuring = 'true';
-  const counts = Array.from(root.children)
+  const measures = Array.from(root.children)
     .filter((el): el is HTMLElement => el.tagName === 'SECTION')
-    .map(section => {
-      const content = section.getBoundingClientRect().height - PRINT_PAGE_VERTICAL_PADDING_PX;
-      // Small tolerance so sub-pixel rounding doesn't add a phantom page.
-      return Math.max(1, Math.ceil((content - 2) / usable));
-    });
+    .map(section => measureSection(section, usable));
   delete root.dataset.measuring;
   if (prevStyle === null) root.removeAttribute('style');
   else root.setAttribute('style', prevStyle);
-  return counts;
+  return measures;
 };
 
 // Renders the print/PDF-only view of the kREATE Compass Report, matching the reference
@@ -122,10 +174,13 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
   const gradeClass = reportData.studentInfo.gradeClass;
   const isSenior = isClass1112(gradeClass);
   const notesByPrefix = groupNotesByPrefix(getReportNotes(counsellorChart));
+  const eNotes = (codes: string[]) => notesByPrefix.E?.filter(n => codes.includes(n.code));
   const rootRef = useRef<HTMLDivElement>(null);
   // Physical page each section starts on (index-aligned with the sections below) — null
   // until the first print, when PrintTocPage falls back to one page per section.
   const [sectionStartPages, setSectionStartPages] = useState<number[] | null>(null);
+  // Physical page of each [data-toc] heading inside a section (the contents' sub-rows).
+  const [headingPages, setHeadingPages] = useState<Record<string, number>>({});
 
   // `sync`: use flushSync so the DOM reflects sectionStartPages before this call returns —
   // needed for the beforeprint case, where the browser takes its print snapshot immediately
@@ -144,7 +199,8 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
     sections.forEach(section => {
       section.style.minHeight = '';
     });
-    const counts = measureSectionPageCounts(root);
+    const measures = measureSections(root);
+    const counts = measures.map(m => m.pages);
     sections.forEach((section, index) => {
       const pages = counts[index] ?? 1;
       // Advance the footer's CSS page counter by the section's full page span, so the
@@ -159,11 +215,18 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
       starts.push(page);
       return page + count;
     }, 1);
-    if (opts?.sync) {
-      flushSync(() => setSectionStartPages(starts));
-    } else {
+    const headings: Record<string, number> = {};
+    measures.forEach((m, index) => {
+      Object.entries(m.marks).forEach(([name, offset]) => {
+        headings[name] = starts[index] + offset;
+      });
+    });
+    const apply = () => {
       setSectionStartPages(starts);
-    }
+      setHeadingPages(headings);
+    };
+    if (opts?.sync) flushSync(apply);
+    else apply();
   };
 
   // beforeprint fires for both the "Download as PDF" button and Ctrl/Cmd+P, and runs before
@@ -207,8 +270,14 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
         gradeClass={gradeClass}
       />
       <PrintCoverPage studentInfo={reportData.studentInfo} />
-      <PrintTocPage gradeClass={gradeClass} isSenior={isSenior} sectionStartPages={sectionStartPages} />
+      <PrintTocPage
+        gradeClass={gradeClass}
+        isSenior={isSenior}
+        sectionStartPages={sectionStartPages}
+        headingPages={headingPages}
+      />
       <PrintAboutPage gradeClass={gradeClass} />
+      {isSenior && <PrintStudentLetterPage gradeClass={gradeClass} />}
       <PrintChampionProfilePage
         studentInfo={reportData.studentInfo}
         studentProfile={reportData.studentProfile}
@@ -223,7 +292,7 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
         notesF={notesByPrefix.F}
       />
       {isSenior ? (
-        <PrintSeniorStreamFitPage gradeClass={gradeClass} data={reportData.streamFit} notesE={notesByPrefix.E} />
+        <PrintSeniorStreamFitPage gradeClass={gradeClass} data={reportData.streamFit} notesE={eNotes(SENIOR_STREAM_NOTE_CODES)} />
       ) : (
         <PrintStreamFitPage gradeClass={gradeClass} data={reportData.streamFit} />
       )}
@@ -236,7 +305,8 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
         gradeClass={gradeClass}
         colleges={counsellorChart?.counsellor.collegesTable}
         exams={counsellorChart?.counsellor.entranceExamsTable}
-        notesE={notesByPrefix.E}
+        isSenior={isSenior}
+        notesE={isSenior ? eNotes(SENIOR_GRADUATION_NOTE_CODES) : notesByPrefix.E}
       />
       {isSenior ? (
         <>
@@ -253,7 +323,6 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
             bandGuidance={scriBandGuidance}
             alignmentRating={counsellorChart?.counsellor.alignmentRating}
             notesG={notesByPrefix.G}
-            notesH={notesByPrefix.H}
           />
         </>
       ) : (
@@ -273,6 +342,7 @@ export const PrintReportContent: React.FC<PrintReportContentProps> = ({
       />
         </>
       )}
+      <PrintBackCoverPage />
     </PrintRoot>
   );
 };

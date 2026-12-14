@@ -1,5 +1,12 @@
 import { AddRowFieldConfig } from './AddRowModal';
 
+export const AI_RESILIENCE_OPTIONS = [
+  { value: 'VERY_HIGH', label: 'Very High' },
+  { value: 'HIGH', label: 'High' },
+  { value: 'MEDIUM', label: 'Medium' },
+  { value: 'LOW', label: 'Low' },
+];
+
 // Read-only field configs for the AddRowModal in `mode="view"`, keyed by the exact
 // `ManualEntryRow.tableLabel` strings (see docs/compass-tables-manual-entry-backend-prompt.md
 // and SuperAdminDashboard.tsx's TABLE_LABEL_TO_SUBLINK_ID). Labels are copied verbatim from
@@ -21,6 +28,7 @@ export const MANUAL_ENTRY_VIEW_FIELDS: Record<string, AddRowFieldConfig[]> = {
     { key: 'role', label: 'Target Role' },
     { key: 'whyItFits', label: 'Why It Fits', multiline: true },
     { key: 'topEmployers', label: 'Top Employers' },
+    { key: 'aiResilienceGrade', label: 'AI Resilience', options: AI_RESILIENCE_OPTIONS },
     { key: 'salaryIndia', label: 'Salary (India)' },
     { key: 'salaryAbroad', label: 'Salary (Abroad)' },
   ],

@@ -337,6 +337,7 @@ export const Step4SectionD: React.FC<Step4SectionDProps> = ({
 
       <SynthesisNotesPanel
         title="Counsellor Notes ~ What this Tells Us"
+        extraCodes={isSenior ? ['F3', 'F4', 'F5'] : ['F4', 'F5']}
         rows={isSenior ? seniorSynthesisRowsGDef : synthesisRowsGDef}
         notes={data.synthesisNotes}
         onChangeNote={onChangeNotes}

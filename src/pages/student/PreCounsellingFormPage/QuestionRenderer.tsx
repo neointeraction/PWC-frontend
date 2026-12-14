@@ -65,7 +65,12 @@ export const isAnswerEmpty = (value: unknown): boolean => {
   if (value === null || value === undefined) return true;
   if (typeof value === 'string') return value.trim().length === 0;
   if (Array.isArray(value)) return value.length === 0;
-  if (typeof value === 'object') return Object.keys(value as object).length === 0;
+  if (typeof value === 'object') {
+    // Multi-select with "Other" is { selected, other } — nothing ticked means unanswered.
+    const { selected } = value as { selected?: unknown };
+    if (Array.isArray(selected)) return selected.length === 0;
+    return Object.keys(value as object).length === 0;
+  }
   return false;
 };
 
@@ -75,6 +80,27 @@ export const isAnswerEmpty = (value: unknown): boolean => {
 // has a value before the question counts as answered. A labelEditable row (e.g. "Other
 // subject") is a free-form extra the student may not have — it stays optional even when
 // the question itself is required.
+// An allowOtherText answer is stored as { value, other } (single) or { selected, other }
+// (multi). If "Other" is chosen, the typed text is required.
+const isOtherTextMissing = (options: unknown, answer: unknown): boolean => {
+  if (!answer || typeof answer !== 'object') return false;
+  const { value, selected, other } = answer as { value?: string; selected?: string[]; other?: string };
+  const otherOpt = normalizeOptions(options).find(o => isOtherOption(o.label));
+  if (!otherOpt) return false;
+  const isChosen = value === otherOpt.value || Boolean(selected?.includes(otherOpt.value));
+  return isChosen && !(other ?? '').trim();
+};
+
+// Same rule for MATRIX cells, on any row (including optional ones).
+const isMatrixOtherTextMissing = (options: MatrixOptions, data: Record<string, unknown>): boolean => {
+  const otherFields = options.fields.filter(f => f.allowOtherText);
+  const rowKeys = options.rows && options.rows.length > 0 ? options.rows.map(r => r.key) : [null];
+  return rowKeys.some(rowKey => {
+    const rowData = (rowKey ? data[rowKey] : data) as Record<string, unknown> | undefined;
+    return otherFields.some(f => isOtherTextMissing(f.options, rowData?.[f.key]));
+  });
+};
+
 const isMatrixIncomplete = (options: MatrixOptions, value: unknown): boolean => {
   const data = (value as Record<string, unknown> | undefined) ?? {};
   const { rows, fields } = options;
@@ -82,11 +108,11 @@ const isMatrixIncomplete = (options: MatrixOptions, value: unknown): boolean => 
     return fields.some(f => isAnswerEmpty(data[f.key]));
   }
   return rows
-    .filter(row => !row.labelEditable)
+    .filter(row => !row.labelEditable && !row.optional)
     .some(row => {
       const rowData = (data[row.key] as Record<string, unknown> | undefined) ?? {};
       return fields.some(f => isAnswerEmpty(rowData[f.key]));
-    });
+    }) || isMatrixOtherTextMissing(options, data);
 };
 
 // Q1 ("Fill in your marks or grade for the last three years", fieldKey
@@ -100,6 +126,7 @@ const VALIDATION_EXEMPT_FIELD_KEYS = new Set(['academic_record_table']);
 export const isQuestionAnswerMissing = (question: FormQuestion, value: unknown): boolean => {
   if (VALIDATION_EXEMPT_FIELD_KEYS.has(question.fieldKey)) return false;
   if (isAnswerEmpty(value)) return true;
+  if (question.allowOtherText && isOtherTextMissing(question.options, value)) return true;
   if (question.questionType === 'MATRIX') {
     return isMatrixIncomplete(question.options as MatrixOptions, value);
   }
@@ -251,6 +278,36 @@ const CompactMcqSelect: React.FC<{
         </option>
       ))}
     </select>
+  );
+};
+
+// Single-select cell whose "Other" choice reveals a free-text box. Answer shape is
+// { value, other } — what the backend validates for allowOtherText fields.
+const CompactMcqWithOther: React.FC<{
+  options: McqOption[];
+  value: unknown;
+  onChange: (v: unknown) => void;
+}> = ({ options, value, onChange }) => {
+  const current = (typeof value === 'object' && value !== null ? value : {}) as { value?: string; other?: string };
+  const otherOpt = options.find(o => isOtherOption(o.label));
+  const isOtherSelected = Boolean(otherOpt) && current.value === otherOpt!.value;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <CompactMcqSelect
+        options={options}
+        value={current.value}
+        onChange={v => onChange({ value: v as string, other: v === otherOpt?.value ? current.other ?? '' : '' })}
+      />
+      {isOtherSelected && (
+        <TableInput
+          type="text"
+          placeholder="Specify..."
+          maxLength={100}
+          value={current.other ?? ''}
+          onChange={e => onChange({ value: current.value, other: e.target.value })}
+        />
+      )}
+    </div>
   );
 };
 
@@ -417,7 +474,13 @@ const MatrixQuestion: React.FC<{
               </td>
               {fields.map(field => (
                 <td key={field.key}>
-                  {field.type === 'MCQ_SINGLE' || field.type === 'MCQ_MULTI' ? (
+                  {field.type === 'MCQ_SINGLE' && field.allowOtherText ? (
+                    <CompactMcqWithOther
+                      options={normalizeOptions(field.options)}
+                      value={getCell(row.key, field.key)}
+                      onChange={v => setCell(row.key, field.key, v)}
+                    />
+                  ) : field.type === 'MCQ_SINGLE' || field.type === 'MCQ_MULTI' ? (
                     <CompactMcqSelect
                       multi={field.type === 'MCQ_MULTI'}
                       options={normalizeOptions(field.options)}

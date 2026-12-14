@@ -391,12 +391,13 @@ export const StudentCareerIkigaiReportPage: React.FC = () => {
             metrics={reportData.reliability}
             notes={reportNotes}
           />
-          <MyStreamFitSection data={reportData.streamFit} isSenior={isSenior} />
+          <MyStreamFitSection data={reportData.streamFit} isSenior={isSenior} notes={reportNotes} />
           <GraduationPathwaysSection data={reportData.graduation} isSenior={isSenior} />
           <EducationPathwaysSection
             colleges={counsellorChart?.counsellor.collegesTable}
             exams={counsellorChart?.counsellor.entranceExamsTable}
             notes={reportNotes}
+            isSenior={isSenior}
           />
           <CareerCompassSection
             cards={reportData.careerCompass}

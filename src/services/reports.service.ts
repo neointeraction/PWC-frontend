@@ -179,12 +179,19 @@ const mapReport = (
         domain: d.domain,
         whyItFits: rc.oneLineDescription,
         topEmployers: rc.topCompanies.join(', '),
-        aiResilience: `${toTitleCase(rc.aiResilienceGrade)} — ${rc.aiResilienceComment}`,
+        // A manual entry has a grade but no comment (and older ones have neither).
+        aiResilience: [
+          rc.aiResilienceGrade && toTitleCase(rc.aiResilienceGrade),
+          rc.aiResilienceComment,
+        ]
+          .filter(Boolean)
+          .join(' — '),
         salaryIndia: rc.salaryIndiaRangeText ?? 'Not available',
         salaryAbroad: rc.salaryGlobalRangeText ?? 'Not available',
         fitScore: d.fitScore,
         level: d.level,
         addedByCounsellor: d.addedByCounsellor,
+        isManualEntry: d.isManualEntry,
       };
     });
 

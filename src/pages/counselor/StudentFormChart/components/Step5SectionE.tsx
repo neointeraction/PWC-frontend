@@ -86,7 +86,7 @@ const TaskFields: React.FC<{ text: string; onChange: (text: string) => void }> =
         onChange={e => onChange(join(e.target.value.replace(/\n/g, ' '), description))}
         placeholder="Task title"
       />
-      <RoadmapCellLabel>Description</RoadmapCellLabel>
+      <RoadmapCellLabel>Task Description</RoadmapCellLabel>
       <RoadmapTextarea
         value={description}
         onChange={e => onChange(join(first, e.target.value))}

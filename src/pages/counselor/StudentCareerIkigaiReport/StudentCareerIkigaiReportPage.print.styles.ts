@@ -1,11 +1,12 @@
 import styled, { createGlobalStyle } from 'styled-components';
 import coverBackground from '@/assets/report/cover-bg.webp';
 import pageBackground from '@/assets/report/page-bg.webp';
+import backCoverBackground from '@/assets/report/back-cover.webp';
 
 // The page artwork used as CSS backgrounds below. PrintRoot is display:none on screen, so
 // the browser wouldn't fetch these until the print layout — too late for the snapshot.
 // PrintReportContent preloads them up front (see preloadPrintBackgrounds).
-export const PRINT_BACKGROUND_IMAGES = [coverBackground, pageBackground];
+export const PRINT_BACKGROUND_IMAGES = [coverBackground, pageBackground, backCoverBackground];
 
 // Everything in this file is for the printed/"Download as PDF" output only. It is rendered
 // as a sibling of the on-screen report tree and stays display:none on screen at all times —
@@ -118,6 +119,13 @@ export const PrintPage = styled.section<{ $singleSheet?: boolean }>`
     overflow: hidden;
   `}
 
+  /* The last block's trailing margin (the footer is the final child) must not spill
+     onto an extra, blank sheet. */
+  & > :nth-last-child(2),
+  & > :nth-last-child(2) > :last-child {
+    margin-bottom: 0 !important;
+  }
+
   &:last-child {
     page-break-after: auto;
     break-after: auto;
@@ -157,6 +165,13 @@ export const PrintPageNumber = styled.span`
 export const PrintCoverSheet = styled(PrintPage)`
   padding: 0;
   background: #ffffff url(${coverBackground}) no-repeat 65% center / cover;
+`;
+
+// The artwork is Letter-shaped, so `cover` trims a little off each side on A4 — only the
+// decorative swooshes reach the edges.
+export const PrintBackCoverSheet = styled(PrintPage)`
+  padding: 0;
+  background: #ffffff url(${backCoverBackground}) no-repeat center / cover;
 `;
 
 export const PrintCoverCard = styled.div`
@@ -434,6 +449,11 @@ export const PrintTable = styled.table`
 
   tbody tr:nth-child(even) td {
     background: #faf7fd;
+  }
+
+  /* Rows stay whole across sheets — PrintReportContent's page count assumes it. */
+  tr {
+    break-inside: avoid;
   }
 `;
 

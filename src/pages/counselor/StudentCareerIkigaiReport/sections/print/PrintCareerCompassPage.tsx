@@ -1,6 +1,6 @@
 import React from 'react';
 import { StudentCareerIkigaiReportData } from '@/types/studentIkigaiReport.types';
-import { getCareerFitGrading } from '@/utils/careerFitGrading';
+import { getCareerFitGrading, getRoleExplanation } from '@/utils/careerFitGrading';
 import {
   PrintSectionTitle,
   PrintSectionSubtitle,
@@ -58,7 +58,7 @@ export const PrintCareerCompassPage: React.FC<PrintCareerCompassPageProps> = ({
               <td>{orCompilingData(card.salaryIndia)}</td>
               <td>{orCompilingData(card.salaryAbroad)}</td>
               <td>{getCareerFitGrading(card.fitScore ?? undefined)?.level || '—'}</td>
-              <td>{getCareerFitGrading(card.fitScore ?? undefined)?.explanation || '—'}</td>
+              <td>{getRoleExplanation(card)}</td>
             </tr>
           ))}
         </tbody>

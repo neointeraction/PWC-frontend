@@ -290,16 +290,10 @@ export const Step2SectionB: React.FC<Step2SectionBProps> = ({
           Records the 18 traits assessed layer-wise under each respective heads.
         </SectionBlockSubtitle>
 
+        {/* Each trait layer, followed by its dominant-style result (one row, looked up from the
+            RIASEC 120 / BIG FIVE 20 / COG&DEC combination tables of the assessment engine). */}
         {renderCategoryBlock('RIASEC', 'riasec', riasecTraits)}
 
-        {renderCategoryBlock('BIG Five', 'bigFive', bigFiveTraits)}
-
-        {renderCategoryBlock('Cognitive & Decision', 'cogDec', cogDecTraits)}
-
-        {renderCategoryBlock('Aptitude', 'aptitude', aptitudeTraits)}
-
-        {/* Dominant Style Result Tables — one row each, looked up from the RIASEC 120 /
-            BIG FIVE 20 / COG&DEC combination tables computed by the assessment engine. */}
         {renderDominantTable(
           'CAREER STYLE (Top Trait of RIASEC 120)',
           '90px 2fr 1.4fr 2.4fr 2.6fr',
@@ -321,6 +315,8 @@ export const Step2SectionB: React.FC<Step2SectionBProps> = ({
           ]
         )}
 
+        {renderCategoryBlock('BIG Five', 'bigFive', bigFiveTraits)}
+
         {renderDominantTable(
           'PERSONAL SIGNATURE (Top Trait of BIG FIVE 20)',
           '90px 1.8fr 1.4fr 2.4fr 2.6fr',
@@ -341,6 +337,8 @@ export const Step2SectionB: React.FC<Step2SectionBProps> = ({
             data.summaryStrip.personalSignature.explanation,
           ]
         )}
+
+        {renderCategoryBlock('Cognitive & Decision', 'cogDec', cogDecTraits)}
 
         {renderDominantTable(
           'THINKING MODE (Top Trait of COG&DEC)',
@@ -365,6 +363,8 @@ export const Step2SectionB: React.FC<Step2SectionBProps> = ({
             data.summaryStrip.thinkingMode.personalizedExplanation || '—',
           ]
         )}
+
+        {renderCategoryBlock('Aptitude', 'aptitude', aptitudeTraits)}
       </SectionBlock>
 
       {/* Career DNA Narrative Block */}

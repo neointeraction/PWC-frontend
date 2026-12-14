@@ -7,6 +7,9 @@ export interface AcademicRecord {
   // Class 11 / 12 students only — the senior-secondary Academic Record columns.
   class11?: string;
   class12?: string;
+  // Pre-counselling row key (e.g. "subject_1") and the subject name typed into that row.
+  key?: string;
+  subjectName?: string;
   isOther?: boolean;
   // Free text the student entered next to the row label — e.g. which language for
   // "Second Language", or the subject name for "Other subject".
@@ -128,6 +131,8 @@ export interface CareerCompassItem {
   topEmployers: string;
   salaryIndia: string;
   salaryAbroad: string;
+  // Picked by the counsellor on a manual entry (library picks carry their own).
+  aiResilienceGrade?: 'VERY_HIGH' | 'HIGH' | 'MEDIUM' | 'LOW';
   // Only present on system-generated rows (from DomainFit.fitScore) — used to sort them
   // before counsellor-added rows fill the remaining slots up to the table's max.
   fitScore?: number;
@@ -297,6 +302,7 @@ export interface CounsellorFormChartData {
   studentInfo: {
     studentName: string;
     className: string;
+    stream?: string;
     instituteName: string;
     fatherName: string;
     fatherOccupation: string;

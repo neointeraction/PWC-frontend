@@ -19,11 +19,12 @@ import { useToast } from '@/hooks';
 import { careerService } from '@/services/career.service';
 import { assessmentService } from '@/services/assessment.service';
 import { fitKey } from '@/services/counsellorChart.service';
-import { getCareerFitGrading, getStreamFitGrading } from '@/utils/careerFitGrading';
+import { getCareerFitGrading, getStreamFitGrading, getRoleExplanation } from '@/utils/careerFitGrading';
 
 import { ComparisonTable } from './ComparisonTable';
 import { SynthesisNotesPanel } from './SynthesisNotesPanel';
 import { AddRowModal, AddRowFieldConfig } from './AddRowModal';
+import { AI_RESILIENCE_OPTIONS } from './manualEntryViewFields';
 import { useIsReadOnly } from '../ReadOnlyContext';
 import {
   StepHeaderCard,
@@ -367,6 +368,8 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
           topEmployers: values.topEmployers || '',
           salaryIndia: values.salaryIndia || '',
           salaryAbroad: values.salaryAbroad || '',
+          aiResilienceGrade:
+            (values.aiResilienceGrade as CareerCompassItem['aiResilienceGrade']) || undefined,
           fitScore: fitScore ?? undefined,
           isManualEntry,
           roleId: isManualEntry ? undefined : values.roleId || undefined,
@@ -503,6 +506,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
                 setValue('topEmployers', '');
                 setValue('salaryIndia', '');
                 setValue('salaryAbroad', '');
+                setValue('aiResilienceGrade', '');
               },
             },
           },
@@ -523,6 +527,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
                 setValue('topEmployers', '');
                 setValue('salaryIndia', '');
                 setValue('salaryAbroad', '');
+                setValue('aiResilienceGrade', '');
               },
             },
           },
@@ -541,6 +546,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
                 setValue('topEmployers', '');
                 setValue('salaryIndia', '');
                 setValue('salaryAbroad', '');
+                setValue('aiResilienceGrade', '');
               },
             },
           },
@@ -559,11 +565,22 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
                 setValue('topEmployers', (role.topCompaniesRecruiting || []).join(', '));
                 setValue('salaryIndia', role.approxSalaryRangeIndia || '');
                 setValue('salaryAbroad', role.globalSalaryRange || '');
+                setValue(
+                  'aiResilienceGrade',
+                  AI_RESILIENCE_OPTIONS.find(o => o.label === role.aiResilienceGrading)?.value || ''
+                );
               },
             },
           },
           { key: 'whyItFits', label: 'Why It Fits', multiline: true, derivedOnly: true },
           { key: 'topEmployers', label: 'Top Employers', derivedOnly: true },
+          {
+            key: 'aiResilienceGrade',
+            label: 'AI Resilience',
+            options: AI_RESILIENCE_OPTIONS,
+            derivedOnly: true,
+            requiredForManual: true,
+          },
           { key: 'salaryIndia', label: 'Salary (India)', derivedOnly: true },
           { key: 'salaryAbroad', label: 'Salary (Abroad)', derivedOnly: true },
         ];
@@ -857,6 +874,15 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTargetRoleIds.join(','), linkedCareerDetails]);
 
+  const thrivingNotes = (
+    <SynthesisNotesPanel
+      title="Counsellor Notes ~ Where we see You Thriving"
+      rows={isSenior ? seniorSynthesisRowsPreDef : synthesisRowsPreDef}
+      notes={data.synthesisNotesPre}
+      onChangeNote={onChangeNotesPre}
+    />
+  );
+
   return (
     <>
       <StepHeaderCard>
@@ -869,12 +895,8 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
         <ComparisonTable groups={data.comparisonGroups} />
       </SectionBlock>
 
-      <SynthesisNotesPanel
-        title="Counsellor Notes ~ Where we see You Thriving"
-        rows={isSenior ? seniorSynthesisRowsPreDef : synthesisRowsPreDef}
-        notes={data.synthesisNotesPre}
-        onChangeNote={onChangeNotesPre}
-      />
+      {/* Class 11 / 12 keeps these notes here; for Class 9 / 10 they sit above Graduation Fit. */}
+      {isSenior && thrivingNotes}
 
       {/* Career Compass (Indicative Clusters) table is hidden from this step —
           Target Roles & Compensation now carries Cluster/Industry directly. The
@@ -933,7 +955,7 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
                 )}
               </CompResponseCell>
               <CompResponseCell style={{ borderLeft: 'none' }}>
-                {getCareerFitGrading(row.fitScore)?.explanation || '—'}
+                {getRoleExplanation(row)}
               </CompResponseCell>
               <RowActionsCell>
                 <Tooltip content="Delete Row">
@@ -1016,6 +1038,20 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
             </StreamFitDataRow>
           ))}
         </StreamFitTableContainer>
+
+        {isSenior && (
+          <div style={{ marginTop: '20px' }}>
+            <SynthesisNotesPanel
+              title="Counsellor Notes ~ What to Keep in Mind — Current Stream Alignment"
+              rows={seniorStreamAlignmentRowsDef}
+              extraCodes={['E7', 'E8']}
+              notes={data.synthesisNotesE}
+              onChangeNote={onChangeNotesE}
+            />
+          </div>
+        )}
+
+        {!isSenior && <div style={{ marginTop: '20px' }}>{thrivingNotes}</div>}
 
         {/* 2. Graduation Table */}
         <div id="sec-c-graduation-fit" style={{ marginTop: '20px' }}>
@@ -1191,23 +1227,16 @@ export const Step3SectionC: React.FC<Step3SectionCProps> = ({
           </CompTableContainer>
         </div>
 
-        {/* Synthesis Notes E1–E6. Class 11 / 12 splits these into stream-alignment notes
-            (right under the stream table) and graduation notes. */}
+        {/* Synthesis Notes. Class 11 / 12 shows these as two panels placed next to their
+            tables (stream alignment above, graduation here). */}
         {isSenior ? (
-          <>
-            <SynthesisNotesPanel
-              title="Counsellor Notes ~ What to Keep in Mind — Current Stream Alignment"
-              rows={seniorStreamAlignmentRowsDef}
-              notes={data.synthesisNotesE}
-              onChangeNote={onChangeNotesE}
-            />
-            <SynthesisNotesPanel
-              title="Counsellor Notes ~ What to Keep in Mind — Graduation"
-              rows={seniorGraduationRowsDef}
-              notes={data.synthesisNotesE}
-              onChangeNote={onChangeNotesE}
-            />
-          </>
+          <SynthesisNotesPanel
+            title="Counsellor Notes ~ What to Keep in Mind — Graduation"
+            rows={seniorGraduationRowsDef}
+            extraCodes={['E9', 'E10']}
+            notes={data.synthesisNotesE}
+            onChangeNote={onChangeNotesE}
+          />
         ) : (
           <SynthesisNotesPanel
             title="Counsellor Notes ~ What to Keep in Mind"

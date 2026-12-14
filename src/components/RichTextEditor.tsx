@@ -1,7 +1,44 @@
 import React, { useEffect, useRef } from 'react';
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 import { RiBold, RiItalic, RiUnderline, RiListUnordered, RiListOrdered, RiLink } from 'react-icons/ri';
-import { sanitizeHtml } from '@/utils/richText';
+import { cleanPastedHtml, sanitizeHtml } from '@/utils/richText';
+
+// Shared by the editor and wherever the saved content is shown.
+export const richTextContentStyles = css`
+  /* The app's reset hides list markers. */
+  ul {
+    list-style: disc;
+  }
+  ul ul {
+    list-style: circle;
+  }
+  ol {
+    list-style: decimal;
+  }
+  h3 {
+    margin: 8px 0 4px;
+  }
+  p {
+    margin: 0 0 8px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0;
+    white-space: normal;
+  }
+  th,
+  td {
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    padding: 4px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  td p,
+  th p {
+    margin: 0;
+  }
+`;
 
 const Wrap = styled.div<{ $error?: boolean }>`
   border: 1px solid ${({ theme, $error }) => ($error ? theme.colors.danger : theme.colors.border)};
@@ -56,6 +93,7 @@ const Editable = styled.div`
   }
   ul, ol { margin: 4px 0; padding-left: 22px; }
   a { color: ${({ theme }) => theme.colors.primary}; }
+  ${richTextContentStyles}
 `;
 
 interface RichTextEditorProps {
@@ -142,7 +180,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           document.execCommand(
             html ? 'insertHTML' : 'insertText',
             false,
-            html ? sanitizeHtml(html) : text
+            html ? cleanPastedHtml(html) : text
           );
         }}
       />

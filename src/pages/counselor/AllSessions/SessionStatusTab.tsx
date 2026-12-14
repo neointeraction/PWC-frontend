@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import {
@@ -78,6 +78,22 @@ export const SessionStatusTab: React.FC<SessionStatusTabProps> = ({ projectId })
     queryKey: ['projectStudents', projectId],
     queryFn: () => projectService.getProjectStudents(projectId),
     enabled: !!projectId,
+  });
+
+  // "Retest" deletes the student; an admin then adds them again to restart the process.
+  const retestMutation = useMutation({
+    mutationFn: (student: ProjectStudentDetail) => projectService.deleteProjectStudent(student.id),
+    onSuccess: (_result, student) => {
+      queryClient.invalidateQueries({ queryKey: ['projectStudents', projectId] });
+      toast.success(
+        'Student Removed for Retest',
+        `${student.name}'s details were deleted. Ask your admin to add them again to restart the process.`
+      );
+      setViewingStudent(null);
+    },
+    onError: err => {
+      toast.error('Retest Failed', getApiErrorMessage(err, 'Could not delete student for retest.'));
+    },
   });
 
   const totalFlaggedCount = students.filter(s => s.isFlagged).length;
@@ -305,10 +321,8 @@ export const SessionStatusTab: React.FC<SessionStatusTabProps> = ({ projectId })
         isOpen={Boolean(viewingStudent)}
         onClose={() => setViewingStudent(null)}
         student={viewingStudent}
-        onRetest={() => {
-          toast.success('Retest Requested', 'Retest requested (mockup).');
-          setViewingStudent(null);
-        }}
+        onRetest={student => retestMutation.mutate(student)}
+        isRetesting={retestMutation.isPending}
         onDiscontinue={() => {
           toast.success('Student Discontinued', 'Student discontinued (mockup).');
           setViewingStudent(null);

@@ -22,6 +22,10 @@ export interface AddRowFieldConfig {
   // Has no db source of its own but is only ever filled via another field's onSelect —
   // shown disabled (not editable) while in DB mode, editable once Manual Entry is on.
   derivedOnly?: boolean;
+  // A fixed list to choose from, whether or not "Manual Entry" is on.
+  options?: SelectOption[];
+  // Must be filled before a Manual Entry row can be added.
+  requiredForManual?: boolean;
 }
 
 interface AddRowModalProps {
@@ -68,7 +72,9 @@ export const AddRowModal: React.FC<AddRowModalProps> = ({
 
   const setValue = (key: string, value: string) => setValues(prev => ({ ...prev, [key]: value }));
 
-  const canSubmit = fields.some(f => (values[f.key] || '').trim().length > 0);
+  const canSubmit =
+    fields.some(f => (values[f.key] || '').trim().length > 0) &&
+    !(isManualEntry && fields.some(f => f.requiredForManual && !values[f.key]));
 
   return (
     <Modal
@@ -131,6 +137,26 @@ export const AddRowModal: React.FC<AddRowModalProps> = ({
                   setValue(field.key, e.target.value);
                   field.dbSource?.onSelect?.(e.target.value, setValue);
                 }}
+              />
+            );
+          }
+
+          if (field.options) {
+            return (
+              <Select
+                key={field.key}
+                label={field.label}
+                options={field.options}
+                value={values[field.key] || ''}
+                placeholder={
+                  isView
+                    ? '—'
+                    : isDisabledDerived
+                      ? 'Auto-filled from the selected option above'
+                      : `Select ${field.label}`
+                }
+                disabled={isDisabledDerived}
+                onChange={e => setValue(field.key, e.target.value)}
               />
             );
           }

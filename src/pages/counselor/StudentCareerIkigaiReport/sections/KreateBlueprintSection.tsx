@@ -49,11 +49,9 @@ const ALIGNMENT_LABEL: Record<AlignmentRating, string> = {
 
 // "Parting Notes" — G1 onwards, per the Design Destiny template's kREATE Blueprint page.
 const INSIGHT_GROUPS = [{ prefix: 'G', title: 'Parting Notes' }] as const;
-// Class 11 / 12: SCRI notes are G, goals / parting notes are H.
-const SENIOR_INSIGHT_GROUPS = [
-  { prefix: 'G', title: 'About Your Confidence' },
-  { prefix: 'H', title: 'Parting Notes' },
-] as const;
+// Class 11 / 12: the SCRI notes (G) are the report's parting notes. The goals-page notes (H)
+// are for the counsellor only.
+const SENIOR_INSIGHT_GROUPS = [{ prefix: 'G', title: 'Parting Notes' }] as const;
 
 export const KreateBlueprintSection: React.FC<KreateBlueprintSectionProps> = ({
   roadmapGrid,

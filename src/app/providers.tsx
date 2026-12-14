@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { ThemeProvider, DefaultTheme } from 'styled-components';
 import { lightTheme, darkTheme, GlobalStyle } from '@/styles';
-import { useThemeStore } from '@/store';
+import { useThemeStore, useAuthStore } from '@/store';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -14,6 +14,21 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
   },
+});
+
+// Cache keys like ['student-me'] aren't per-user, so drop everything when the signed-in user
+// changes — otherwise the next account can be served the previous one's data and IDs.
+useAuthStore.subscribe(
+  state => state.user?.id,
+  () => queryClient.clear()
+);
+
+// The refresh cookie is shared by all tabs. If another tab signs in or out, this one would
+// keep showing its old user while picking up the new user's token, so reload it.
+window.addEventListener('storage', event => {
+  if (event.key !== useAuthStore.persist.getOptions().name) return;
+  const otherUserId = event.newValue ? JSON.parse(event.newValue).state?.user?.id : undefined;
+  if (otherUserId !== useAuthStore.getState().user?.id) window.location.reload();
 });
 
 function ThemeWrapper({ children }: { children: React.ReactNode }) {

@@ -163,8 +163,20 @@ export const Step0StudentInfo: React.FC<Step0StudentInfoProps> = ({ data }) => {
             </CardContent>
           </InfoCard>
 
-          {/* Spacer / Empty alignment or span */}
-          <div />
+          {/* Stream (Class 11/12); otherwise a spacer keeps the parent cards aligned */}
+          {data.stream ? (
+            <InfoCard>
+              <CardIconWrapper>
+                <RiBookOpenLine size={20} />
+              </CardIconWrapper>
+              <CardContent>
+                <CardLabel>Stream</CardLabel>
+                <CardValue>{data.stream}</CardValue>
+              </CardContent>
+            </InfoCard>
+          ) : (
+            <div />
+          )}
 
           {/* Card 4: Father's Name */}
           <InfoCard>

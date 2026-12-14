@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
+import dayjs from 'dayjs';
 import { RiSave3Line } from 'react-icons/ri';
 import { Modal } from '@/components/Modal';
 import { Button } from '@/components/Button';
@@ -40,15 +41,8 @@ const TextArea = styled.textarea`
   }
 `;
 
-const DateRow = styled.div`
-  display: flex;
-  gap: 8px;
-`;
-
-const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-
-const DateInput = styled.select`
-  width: 150px;
+const StatusSelect = styled.select`
+  width: 200px;
   padding: 9px 12px;
   font: inherit;
   font-size: ${({ theme }) => theme.fontSize.base};
@@ -71,8 +65,8 @@ const emptyDraft = (): Draft => ({
   title: '',
   description: '',
   tags: [],
-  date: new Date().toISOString().slice(0, 7),
-  status: null,
+  date: '',
+  status: 'not_started',
 });
 
 interface PortfolioItemModalProps {
@@ -92,6 +86,7 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
 }) => {
   const [draft, setDraft] = useState<Draft>(emptyDraft());
   const [titleError, setTitleError] = useState('');
+  const [dateError, setDateError] = useState('');
 
   useEffect(() => {
     if (isOpen) {
@@ -101,24 +96,34 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
               title: editing.title,
               description: editing.description,
               tags: editing.tags,
-              date: editing.date,
-              status: editing.status,
+              // Older entries hold YYYY-MM; the date input needs a day.
+              date: editing.date.length === 7 ? `${editing.date}-01` : editing.date,
+              status: editing.status ?? 'not_started',
             }
           : emptyDraft()
       );
       setTitleError('');
+      setDateError('');
     }
   }, [isOpen, editing]);
 
-  // Counsellor-assigned entries additionally carry a status and a completion date.
-  const locked = editing?.source === 'counsellor';
+  const isCompleted = draft.status === 'completed';
 
   const handleSave = () => {
     if (!draft.title.trim()) {
       setTitleError(`${category.singular} name is required.`);
       return;
     }
-    onSave({ ...draft, title: draft.title.trim(), description: draft.description.trim() });
+    if (isCompleted && !draft.date) {
+      setDateError('Date of completion is required.');
+      return;
+    }
+    onSave({
+      ...draft,
+      title: draft.title.trim(),
+      description: draft.description.trim(),
+      date: isCompleted ? draft.date : '',
+    });
   };
 
   return (
@@ -163,60 +168,35 @@ export const PortfolioItemModal: React.FC<PortfolioItemModalProps> = ({
           />
         </div>
 
-        {locked && (
-          <div>
-            <Label htmlFor="pf-status">Status</Label>
-            <DateInput
-              id="pf-status"
-              value={draft.status ?? 'not_started'}
-              onChange={e => setDraft(d => ({ ...d, status: e.target.value as PortfolioStatus }))}
-            >
-              {PORTFOLIO_STATUSES.map(st => (
-                <option key={st.id} value={st.id}>{st.label}</option>
-              ))}
-            </DateInput>
-          </div>
-        )}
-
         <div>
-          <Label htmlFor="pf-date">{locked ? 'Date of Completion' : 'Month'}</Label>
-          <DateRow>
-            <DateInput
-              id="pf-date"
-              aria-label="Month"
-              value={draft.date.slice(5, 7)}
-              onChange={e =>
-                setDraft(d => ({
-                  ...d,
-                  date: e.target.value
-                    ? `${d.date.slice(0, 4) || String(new Date().getFullYear())}-${e.target.value}`
-                    : '',
-                }))
-              }
-            >
-              {locked && <option value="">Month</option>}
-              {MONTHS.map((m, i) => (
-                <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>
-              ))}
-            </DateInput>
-            <DateInput
-              aria-label="Year"
-              style={{ width: 100 }}
-              value={draft.date.slice(0, 4)}
-              onChange={e =>
-                setDraft(d => ({
-                  ...d,
-                  date: e.target.value ? `${e.target.value}-${d.date.slice(5, 7) || '01'}` : '',
-                }))
-              }
-            >
-              {locked && <option value="">Year</option>}
-              {Array.from({ length: 31 }, (_, i) => new Date().getFullYear() + 1 - i).map(y => (
-                <option key={y} value={String(y)}>{y}</option>
-              ))}
-            </DateInput>
-          </DateRow>
+          <Label htmlFor="pf-status">Status</Label>
+          <StatusSelect
+            id="pf-status"
+            value={draft.status ?? 'not_started'}
+            onChange={e => {
+              setDraft(d => ({ ...d, status: e.target.value as PortfolioStatus }));
+              setDateError('');
+            }}
+          >
+            {PORTFOLIO_STATUSES.map(st => (
+              <option key={st.id} value={st.id}>{st.label}</option>
+            ))}
+          </StatusSelect>
         </div>
+
+        {isCompleted && (
+          <Input
+            type="date"
+            label="Date of Completion"
+            value={draft.date}
+            max={dayjs().format('YYYY-MM-DD')}
+            error={dateError}
+            onChange={e => {
+              setDraft(d => ({ ...d, date: e.target.value }));
+              setDateError('');
+            }}
+          />
+        )}
       </Body>
     </Modal>
   );

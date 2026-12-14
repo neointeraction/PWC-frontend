@@ -81,6 +81,15 @@ export const Step6SectionF: React.FC<Step6SectionFProps> = ({
         title="Counsellor Notes"
         rows={isSenior ? seniorSynthesisRowsHDef : synthesisRowsHDef}
         notes={data.synthesisNotes}
+        extraCodes={['H5']}
+        onChangeNote={onChangeNotes}
+      />
+
+      <SynthesisNotesPanel
+        title="Counsellor Observations"
+        rows={[]}
+        extraCodes={['I1', 'I2', 'I3', 'I4', 'I5']}
+        notes={data.synthesisNotes}
         onChangeNote={onChangeNotes}
       />
     </>

@@ -30,6 +30,8 @@ interface PrintTocPageProps {
   // Physical start page of every section, in PrintReportContent.tsx's render order
   // (measured just before printing, since long sections span several pages).
   sectionStartPages: number[] | null;
+  // Physical page of each sub-row's own heading, keyed by its [data-toc] value.
+  headingPages: Record<string, number>;
 }
 
 // Section 0 is the cover and section 1 is this TOC page itself, so TOC_ROWS[i] (listed in
@@ -76,70 +78,79 @@ const PILLARS = [
   },
 ];
 
-// Class 11 / 12 report: Education Pathways carries two sub-entries (they sit on the same
-// page as their parent, so only top-level rows consume a section index).
-const SENIOR_SUB_ROWS: Record<string, string[]> = {
-  'Education Pathways': ['Colleges Shortlisted after Class 11&12', 'Entrance Exams to Prepare'],
+// Class 11 / 12 report: extra entries that live inside a section (so they take no section
+// index), keyed by the parent row; `key` matches the heading's data-toc.
+const SENIOR_SUB_ROWS: Record<string, { key: string; label: string }[]> = {
+  'What is Career kREATE Report': [
+    { key: 'how', label: 'How we look at Career' },
+    { key: 'parent', label: 'To the Parent' },
+    { key: 'student', label: 'To the Student' },
+  ],
+  'Education Pathways': [
+    { key: 'colleges', label: 'Colleges Shortlisted after Class 11&12' },
+    { key: 'exams', label: 'Entrance Exams to Prepare' },
+  ],
+  'My Career Compass — Careers Worth Exploring': [{ key: 'jobRoles', label: 'Job Roles to Explore' }],
+  'My kREATE Blueprint': [{ key: 'confidence', label: 'My Career Confidence Meter' }],
 };
+
+// Sixteen rows have to share the page with the pillars and disclaimer.
+const COMPACT_ROW: React.CSSProperties = { padding: '2px 12px' };
 
 export const PrintTocPage: React.FC<PrintTocPageProps> = ({
   gradeClass,
   isSenior,
   sectionStartPages,
-}) => (
-  <PrintPageChrome gradeClass={gradeClass}>
-    <PrintTocTitle>Table of Contents</PrintTocTitle>
-    <PrintTocList>
-      {TOC_ROWS.map((row, index) => (
-        <PrintTocRow key={row}>
-          <PrintTocIndex>{pad2(index + 1)}</PrintTocIndex>
-          <span>{row}</span>
-          <PrintTocLeader />
-          <PrintTocPageBadge>
-            {pad2(
-              sectionStartPages?.[FIRST_CONTENT_SECTION + index] ??
-                FIRST_CONTENT_SECTION + index + 1,
-            )}
-          </PrintTocPageBadge>
-        </PrintTocRow>
-      )).flatMap((node, index) => [
-        node,
-        ...(isSenior ? SENIOR_SUB_ROWS[TOC_ROWS[index]] ?? [] : []).map(sub => (
-          <PrintTocRow key={`${TOC_ROWS[index]}-${sub}`} style={{ paddingLeft: '28px', fontSize: '0.92em' }}>
-            <span>{sub}</span>
+  headingPages,
+}) => {
+  // One flat list, so every row (sub-entries included) takes the next number.
+  const rows = TOC_ROWS.flatMap((label, index) => {
+    // Class 11 / 12 has one more section (the student letter) after the first row's.
+    const section = FIRST_CONTENT_SECTION + index + (isSenior && index > 0 ? 1 : 0);
+    const page = sectionStartPages?.[section] ?? section + 1;
+    const subRows = isSenior ? (SENIOR_SUB_ROWS[label] ?? []) : [];
+    return [
+      { label, page },
+      ...subRows.map(sub => ({ label: sub.label, page: headingPages[sub.key] ?? page })),
+    ];
+  });
+
+  return (
+    <PrintPageChrome gradeClass={gradeClass}>
+      <PrintTocTitle>Table of Contents</PrintTocTitle>
+      <PrintTocList style={isSenior ? { gap: 4, marginTop: 12 } : undefined}>
+        {rows.map((row, index) => (
+          <PrintTocRow key={row.label} style={isSenior ? COMPACT_ROW : undefined}>
+            <PrintTocIndex>{pad2(index + 1)}</PrintTocIndex>
+            <span>{row.label}</span>
             <PrintTocLeader />
-            <PrintTocPageBadge>
-              {pad2(
-                sectionStartPages?.[FIRST_CONTENT_SECTION + index] ??
-                  FIRST_CONTENT_SECTION + index + 1,
-              )}
-            </PrintTocPageBadge>
+            <PrintTocPageBadge>{pad2(row.page)}</PrintTocPageBadge>
           </PrintTocRow>
-        )),
-      ])}
-    </PrintTocList>
+        ))}
+      </PrintTocList>
 
-    <PrintPillars>
-      {PILLARS.map(pillar => (
-        <PrintPillar key={pillar.title} $color={pillar.color}>
-          <svg viewBox="0 0 58 58" aria-hidden="true">
-            <circle cx="29" cy="29" r="29" fill={pillar.color} />
-            {pillar.icon}
-          </svg>
-          <strong>{pillar.title.toUpperCase()}</strong>
-          {pillar.caption}
-        </PrintPillar>
-      ))}
-    </PrintPillars>
+      <PrintPillars>
+        {PILLARS.map(pillar => (
+          <PrintPillar key={pillar.title} $color={pillar.color}>
+            <svg viewBox="0 0 58 58" aria-hidden="true">
+              <circle cx="29" cy="29" r="29" fill={pillar.color} />
+              {pillar.icon}
+            </svg>
+            <strong>{pillar.title.toUpperCase()}</strong>
+            {pillar.caption}
+          </PrintPillar>
+        ))}
+      </PrintPillars>
 
-    <PrintDisclaimer>
-      DISCLAIMER: The results in this report reflect the student&apos;s responses at the time of
-      assessment. Factors such as social influences, peer or parental expectations, exam-day
-      nerves, or simply a moment of uncertainty can affect how one responds and therefore what
-      the results show. This report is best used as a starting point for a meaningful
-      conversation with the child, not as a final verdict on their abilities or personality. It
-      is also worth noting that traits, if underdeveloped, can be strengthened through the right
-      guidance, exposure, and training over time.
-    </PrintDisclaimer>
-  </PrintPageChrome>
-);
+      <PrintDisclaimer>
+        DISCLAIMER: The results in this report reflect the student&apos;s responses at the time of
+        assessment. Factors such as social influences, peer or parental expectations, exam-day
+        nerves, or simply a moment of uncertainty can affect how one responds and therefore what the
+        results show. This report is best used as a starting point for a meaningful conversation
+        with the child, not as a final verdict on their abilities or personality. It is also worth
+        noting that traits, if underdeveloped, can be strengthened through the right guidance,
+        exposure, and training over time.
+      </PrintDisclaimer>
+    </PrintPageChrome>
+  );
+};

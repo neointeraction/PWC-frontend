@@ -64,3 +64,14 @@ const STREAM_FIT_GRADING_BANDS: FitGradingBand[] = [
 ];
 
 export const getStreamFitGrading = buildGradingLookup(STREAM_FIT_GRADING_BANDS);
+
+// "Student-Friendly Explanation" of a Target Role. A manually entered role has no scored text
+// of its own, so the counsellor's "Why It Fits" comment is its explanation.
+export const getRoleExplanation = (role: {
+  isManualEntry?: boolean;
+  whyItFits?: string;
+  fitScore?: number | null;
+}): string =>
+  (role.isManualEntry && role.whyItFits?.trim()) ||
+  getCareerFitGrading(role.fitScore ?? undefined)?.explanation ||
+  '—';

@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { CareerNewsItem } from '@/mocks/careerNews.mock';
 import { getLinkKind, LINK_META } from './newsLink';
 import { sanitizeHtml } from '@/utils/richText';
+import { richTextContentStyles } from '@/components/RichTextEditor';
 
 const Banner = styled.div<{ $expanded?: boolean }>`
   position: relative;
@@ -40,15 +41,21 @@ const Heading = styled.h2`
   color: ${({ theme }) => theme.colors.text};
 `;
 
-const Description = styled.div`
+// Line breaks only mean something in old plain-text posts. In HTML they are just the source's
+// wrapping (Word wraps mid-sentence); the tags carry the layout.
+const hasMarkup = (content: string) => /<[a-z][^>]*>/i.test(content);
+
+const Description = styled.div<{ $plainText: boolean }>`
   margin: 0;
   font-size: 15px;
   line-height: 1.75;
-  white-space: pre-line;
+  white-space: ${({ $plainText }) => ($plainText ? 'pre-line' : 'normal')};
 
   ul, ol { margin: 6px 0; padding-left: 22px; white-space: normal; }
   a { color: ${({ theme }) => theme.colors.primary}; }
   color: ${({ theme }) => theme.colors.textSecondary};
+  overflow-x: auto;
+  ${richTextContentStyles}
 `;
 
 interface NewsDetailModalProps {
@@ -104,7 +111,10 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, onClose 
         <RiCalendarLine size={14} /> {dayjs(item.postedAt).format('DD MMMM YYYY')}
       </Meta>
       <Heading>{item.heading}</Heading>
-      <Description dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.description) }} />
+      <Description
+        $plainText={!hasMarkup(item.description)}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.description) }}
+      />
     </Modal>
   );
 };

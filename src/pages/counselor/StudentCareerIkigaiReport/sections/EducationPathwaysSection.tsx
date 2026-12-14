@@ -4,6 +4,7 @@ import { RiRoadMapLine } from 'react-icons/ri';
 import { CollegesAfterItemJson, EntranceExamItemJson } from '@/types/counsellorChart.types';
 import { EmptyState } from '@/components/EmptyState';
 import { CounsellorInsightsCard } from './CounsellorInsightsCard';
+import { pickNotes, SENIOR_GRADUATION_NOTE_CODES } from './seniorNoteCodes';
 import { CompilingData, isMissingValue, orCompilingData } from './CompilingData';
 import {
   ReportSectionBlock,
@@ -21,13 +22,14 @@ interface EducationPathwaysSectionProps {
   colleges?: CollegesAfterItemJson[] | null;
   exams?: EntranceExamItemJson[] | null;
   notes?: Record<string, string>;
+  isSenior?: boolean;
 }
 
 // "What to Keep in Mind" — E1 onwards, per the Design Destiny template's Education
 // Pathways page (colleges shortlist / entrance exams to prepare).
 const INSIGHT_GROUPS = [{ prefix: 'E', title: 'What to Keep in Mind' }] as const;
 
-const COLLEGE_COLUMNS = '180px 150px minmax(180px, 1fr) 180px 110px 140px 160px';
+const COLLEGE_COLUMNS = '180px 150px minmax(180px, 1fr) 180px 110px 160px';
 
 // Entrance exam cards — mirrors the career library's EntranceExamsTab.tsx ExamCard, minus
 // the "Standard Exam Window" footer, since exam.examMonth isn't always populated here.
@@ -97,6 +99,7 @@ export const EducationPathwaysSection: React.FC<EducationPathwaysSectionProps> =
   colleges,
   exams,
   notes = {},
+  isSenior,
 }) => {
   return (
     <ReportSectionBlock id="education-pathways">
@@ -111,27 +114,25 @@ export const EducationPathwaysSection: React.FC<EducationPathwaysSectionProps> =
       <TextCardTitle style={{ fontSize: '1rem' }}>Colleges Shortlisted after Class 11 &amp; 12</TextCardTitle>
       {colleges && colleges.length > 0 ? (
         <TraitMapTableContainer>
-          <TraitMapHeaderRow style={{ gridTemplateColumns: COLLEGE_COLUMNS, minWidth: '1100px' }}>
+          <TraitMapHeaderRow style={{ gridTemplateColumns: COLLEGE_COLUMNS, minWidth: '960px' }}>
             <TraitCell>College Name</TraitCell>
             <TraitCell>Location</TraitCell>
             <TraitCell>Course</TraitCell>
             <TraitCell>Entrance Exam</TraitCell>
             <TraitCell>Ranking</TraitCell>
-            <TraitCell>Placement Salary</TraitCell>
             <TraitCell>Website</TraitCell>
           </TraitMapHeaderRow>
 
           {colleges.map(college => (
             <TraitMapDataRow
               key={college.id}
-              style={{ gridTemplateColumns: COLLEGE_COLUMNS, minWidth: '1100px' }}
+              style={{ gridTemplateColumns: COLLEGE_COLUMNS, minWidth: '960px' }}
             >
               <TraitCell style={{ fontWeight: 700, color: '#4F46E5' }}>{orCompilingData(college.collegeName)}</TraitCell>
               <TraitCell>{orCompilingData(college.location)}</TraitCell>
               <TraitCell>{orCompilingData(college.course)}</TraitCell>
               <TraitCell>{orCompilingData(college.entranceExam)}</TraitCell>
               <TraitCell>{orCompilingData(college.ranking)}</TraitCell>
-              <TraitCell>{orCompilingData(college.placementSalary)}</TraitCell>
               <TraitCell>{orCompilingData(college.website)}</TraitCell>
             </TraitMapDataRow>
           ))}
@@ -188,7 +189,10 @@ export const EducationPathwaysSection: React.FC<EducationPathwaysSectionProps> =
         />
       )}
 
-      <CounsellorInsightsCard notes={notes} groups={INSIGHT_GROUPS} />
+      <CounsellorInsightsCard
+        notes={isSenior ? pickNotes(notes, SENIOR_GRADUATION_NOTE_CODES) : notes}
+        groups={INSIGHT_GROUPS}
+      />
     </ReportSectionBlock>
   );
 };

@@ -22,7 +22,7 @@ export const CounsellorInsightsCard: React.FC<CounsellorInsightsCardProps> = ({ 
       ...group,
       entries: Object.entries(notes)
         .filter(([code, body]) => code.startsWith(group.prefix) && body.trim().length > 0)
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
         .map(([, body]) => body),
     }))
     .filter(group => group.entries.length > 0);

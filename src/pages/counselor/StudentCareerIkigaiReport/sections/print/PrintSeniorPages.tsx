@@ -4,7 +4,7 @@ import { AlignmentRating } from '@/types/counsellorChart.types';
 import { ScriBandGuidance } from '@/types';
 import { filledRoadmapColumns, roadmapCellTasks, hasRoadmapTasks, type RoadmapTasks } from '@/mocks/studentFormChart.mock';
 import { ALIGNMENT_MEANING } from '@/utils/academicAlignmentGuidance';
-import { getCareerFitGrading, getStreamFitGrading } from '@/utils/careerFitGrading';
+import { getCareerFitGrading, getStreamFitGrading, getRoleExplanation } from '@/utils/careerFitGrading';
 import {
   PrintSectionTitle,
   PrintSectionSubtitle,
@@ -48,12 +48,11 @@ export const PrintSeniorStreamFitPage: React.FC<
       <PrintTable>
         <thead>
           <tr>
-            <th>Main Stream</th>
+            <th style={{ width: '14%' }}>Main Stream</th>
             <th>Sub-Stream</th>
             <th>Core Subjects</th>
             <th>Electives</th>
-            <th>Stream Requirement</th>
-            <th>Grading Level</th>
+            <th style={{ width: '12%' }}>Grading Level</th>
             <th>Meaning</th>
           </tr>
         </thead>
@@ -64,14 +63,12 @@ export const PrintSeniorStreamFitPage: React.FC<
               <td>{row.subStream}</td>
               <td>{row.coreSubjects}</td>
               <td>{row.electives}</td>
-              {/* TODO(backend): stream requirement text is not in the report payload yet. */}
-              <td>{orCompilingData('')}</td>
               <td>{grading?.level ?? '—'}</td>
               <td>{grading?.explanation ?? '—'}</td>
             </tr>
           ) : (
             <tr>
-              <td colSpan={7}>Stream fit is not available yet.</td>
+              <td colSpan={6}>Stream fit is not available yet.</td>
             </tr>
           )}
         </tbody>
@@ -144,7 +141,6 @@ export const PrintSeniorCareerCompassPage: React.FC<
             <th>Cluster</th>
             <th>Industry</th>
             <th>Domain</th>
-            <th>Stream Requirement</th>
             <th>Grading Level</th>
             <th>Meaning</th>
           </tr>
@@ -157,10 +153,8 @@ export const PrintSeniorCareerCompassPage: React.FC<
                 <td>{card.cluster}</td>
                 <td>{orCompilingData(card.industry)}</td>
                 <td>{orCompilingData(card.domain)}</td>
-                {/* TODO(backend): per-career stream requirement is not in the payload yet. */}
-                <td>{orCompilingData('')}</td>
                 <td>{g?.level || '—'}</td>
-                <td>{g?.explanation || '—'}</td>
+                <td>{getRoleExplanation(card)}</td>
               </tr>
             );
           })}
@@ -168,7 +162,7 @@ export const PrintSeniorCareerCompassPage: React.FC<
       </PrintTable>
     )}
 
-    <PrintSectionTitle as="h3" style={{ fontSize: '14px' }}>
+    <PrintSectionTitle as="h3" data-toc="jobRoles" style={{ fontSize: '14px' }}>
       Job Roles to Explore
     </PrintSectionTitle>
     {cards.slice(0, 6).map((card, i) => (
@@ -213,9 +207,8 @@ export const PrintSeniorBlueprintPage: React.FC<
     bandGuidance: ScriBandGuidance[] | undefined;
     alignmentRating: AlignmentRating | null | undefined;
     notesG: NoteEntry[] | undefined;
-    notesH: NoteEntry[] | undefined;
   }
-> = ({ gradeClass, tasks, cards, scri, bandGuidance, alignmentRating, notesG, notesH }) => {
+> = ({ gradeClass, tasks, cards, scri, bandGuidance, alignmentRating, notesG }) => {
   const band = bandGuidance?.find(b => b.band === scri?.band);
   const rating = alignmentRating ?? 'NOT_YET_ASSESSED';
   const tables = hasRoadmapTasks(tasks) ? [0] : [];
@@ -269,7 +262,7 @@ export const PrintSeniorBlueprintPage: React.FC<
         );
       })}
 
-      <PrintSectionTitle as="h3" style={{ fontSize: '14px', marginTop: '10px' }}>
+      <PrintSectionTitle as="h3" data-toc="confidence" style={{ fontSize: '14px', marginTop: '10px' }}>
         My Career Confidence Meter
       </PrintSectionTitle>
       <PrintBody>
@@ -344,12 +337,7 @@ export const PrintSeniorBlueprintPage: React.FC<
         </tbody>
       </PrintKeyValueTable>
 
-      <PrintInsightsSection
-        groups={[
-          { heading: 'About Your Confidence', notes: notesG },
-          { heading: 'Parting Notes', notes: notesH },
-        ]}
-      />
+      <PrintInsightsSection groups={[{ heading: 'Parting Notes', notes: notesG }]} />
     </PrintPageChrome>
   );
 };

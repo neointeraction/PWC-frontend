@@ -17,6 +17,7 @@ import { Step4SectionD } from './Step4SectionD';
 import { Step5SectionE } from './Step5SectionE';
 import { Step6SCRI } from './Step6SCRI';
 import { Step6SectionF } from './Step6SectionF';
+import { isClass1112 } from '@/utils/classBand';
 
 interface ChartPrintContentProps {
   studentId: string;
@@ -33,40 +34,60 @@ export const ChartPrintContent: React.FC<ChartPrintContentProps> = ({
   studentId,
   data,
   scriBandGuidance,
-}) => (
-  <Container>
-    <ChartPrintStyles />
-    <MainContentPanel>
-      <StepHeaderTitle>Counsellor Chart — {data.studentInfo.studentName}</StepHeaderTitle>
-      <ReadOnlyStepContent $readOnly>
-        <ReadOnlyContext.Provider value>
-          <Step0StudentInfo data={data.studentInfo} onChange={noop} />
-          <Step1SectionA data={data.sectionA} studentInfo={data.studentInfo} onChangeNotes={noop} />
-          <Step2SectionB data={data.sectionB} onChangeNotesPre={noop} onChangeDna={noop} />
-          <Step3SectionC
-            studentId={studentId}
-            data={data.sectionC}
-            onChangeNotesPre={noop}
-            onChangeGraduationTable={noop}
-            onChangeNotesE={noop}
-            onChangeEntranceExamsTable={noop}
-            onChangeCollegesTable={noop}
-            onChangeCollegesAndExamsTable={noop}
-            onChangeCompassClusterTable={noop}
-            onChangeCompassTable={noop}
-          />
-          <Step4SectionD data={data.sectionD} onChangeNotes={noop} />
-          <Step5SectionE data={data.sectionE} onChangeGrid={noop} />
-          <Step6SCRI
-            data={data.sectionE}
-            bandGuidance={scriBandGuidance}
-            onChangeScriRating={noop}
-            onChangeAlignment={noop}
-            onChangeNotes={noop}
-          />
-          <Step6SectionF data={data.sectionF} onChangeNotes={noop} />
-        </ReadOnlyContext.Provider>
-      </ReadOnlyStepContent>
-    </MainContentPanel>
-  </Container>
-);
+}) => {
+  const isSenior = isClass1112(data.studentInfo.className);
+  return (
+    <Container>
+      <ChartPrintStyles />
+      <MainContentPanel>
+        <StepHeaderTitle>Counsellor Chart — {data.studentInfo.studentName}</StepHeaderTitle>
+        <ReadOnlyStepContent $readOnly>
+          <ReadOnlyContext.Provider value>
+            <Step0StudentInfo data={data.studentInfo} onChange={noop} />
+            <Step1SectionA
+              isSenior={isSenior}
+              data={data.sectionA}
+              studentInfo={data.studentInfo}
+              onChangeNotes={noop}
+            />
+            <Step2SectionB
+              isSenior={isSenior}
+              data={data.sectionB}
+              onChangeNotesPre={noop}
+              onChangeDna={noop}
+            />
+            <Step3SectionC
+              isSenior={isSenior}
+              studentId={studentId}
+              data={data.sectionC}
+              onChangeNotesPre={noop}
+              onChangeGraduationTable={noop}
+              onChangeNotesE={noop}
+              onChangeEntranceExamsTable={noop}
+              onChangeCollegesTable={noop}
+              onChangeCollegesAndExamsTable={noop}
+              onChangeCompassClusterTable={noop}
+              onChangeCompassTable={noop}
+            />
+            <Step4SectionD isSenior={isSenior} data={data.sectionD} onChangeNotes={noop} />
+            <Step5SectionE
+              isSenior={isSenior}
+              className={data.studentInfo.className}
+              data={data.sectionE}
+              onChangeGrid={noop}
+            />
+            <Step6SCRI
+              isSenior={isSenior}
+              data={data.sectionE}
+              bandGuidance={scriBandGuidance}
+              onChangeScriRating={noop}
+              onChangeAlignment={noop}
+              onChangeNotes={noop}
+            />
+            <Step6SectionF isSenior={isSenior} data={data.sectionF} onChangeNotes={noop} />
+          </ReadOnlyContext.Provider>
+        </ReadOnlyStepContent>
+      </MainContentPanel>
+    </Container>
+  );
+};

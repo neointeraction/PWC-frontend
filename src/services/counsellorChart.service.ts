@@ -1,4 +1,5 @@
 import { apiClient } from './api';
+import { isClass1112 } from '@/utils/classBand';
 import { toTitleCase, dedupeFullName } from '@/utils';
 import { sessionsService } from './sessions.service';
 import { StudentWorkflowStatus } from '@/types/student.types';
@@ -517,7 +518,9 @@ const formatSubjectBlock = (raw: unknown, reasonOptionMap: Record<string, string
   if (entries.length === 0) return '';
 
   const subjectEntry = entries.find(([k]) => /subject/i.test(k) && !/reason/i.test(k));
-  const reasonEntry = entries.find(([k]) => /reason/i.test(k));
+  // A parent's "Any Other Reason" text is kept in a separate *_reason_other key.
+  const reasonEntry =
+    entries.find(([k]) => /reason_other$/i.test(k)) ?? entries.find(([k]) => /reason/i.test(k));
 
   const subject = subjectEntry ? formatChartAnswer(subjectEntry[1]) : '';
   const reason = reasonEntry ? resolveMcqSingle(reasonEntry[1], reasonOptionMap) : '';
@@ -589,6 +592,11 @@ const STRENGTH_TRAIT_LABELS: Record<string, { layerTrait: string; quality: strin
     layerTrait: 'Cognitive & Decision - Autonomy Preference',
     quality: 'Taking initiative without being told what to do',
   },
+  // Class 11 / 12 forms only.
+  academic_decisions: {
+    layerTrait: 'Cognitive & Decision - Decision Confidence',
+    quality: 'Able to make decisions regarding academics with confidence',
+  },
 };
 
 // Display order = trait-layer order from the Traits reference (RIASEC → Big Five →
@@ -596,7 +604,7 @@ const STRENGTH_TRAIT_LABELS: Record<string, { layerTrait: string; quality: strin
 const STRENGTH_KEY_ORDER = [
   'handson', 'analysis', 'creative', 'teamwork', 'persuasion', 'organising',
   'original_ideas', 'memory', 'speaking', 'empathy', 'sports',
-  'digital', 'risk_comfort', 'initiative',
+  'digital', 'risk_comfort', 'initiative', 'academic_decisions',
   'maths_logic', 'writing', 'patterns', 'spatial',
 ];
 const strengthOrder = (key: string): number => {
@@ -689,7 +697,23 @@ const CHART_PARAM_FORMATTERS: Record<
   },
 };
 
-const toComparisonGroups = (section?: ChartSection): ComparisonSubGroup[] => {
+// Class 11/12 rows use their own numbering, so they're formatted by the answer's shape
+// rather than by code. The backend has already resolved option codes to labels.
+const formatSeniorAnswer = (raw: unknown): string => {
+  if (!raw || typeof raw !== 'object') return formatChartAnswer(raw);
+  if (Array.isArray(raw) || 'selected' in raw) return resolveMcqMulti(raw, {});
+  if ('value' in raw) return resolveMcqSingle(raw, {});
+  if (Object.keys(raw).some(k => /subject/i.test(k))) return formatSubjectBlock(raw, {});
+  return formatChartAnswer(raw);
+};
+
+// The strength rows share their codes (B1.1 / B1.2) across both layouts.
+const SENIOR_PARAM_FORMATTERS = (code: string) =>
+  code === 'B1.1' || code === 'B1.2'
+    ? CHART_PARAM_FORMATTERS[code]
+    : { student: formatSeniorAnswer, parent: formatSeniorAnswer };
+
+const toComparisonGroups = (section: ChartSection | undefined, isSenior: boolean): ComparisonSubGroup[] => {
   if (!section) return [];
   const order: string[] = [];
   const groups = new Map<string, ComparisonItem[]>();
@@ -698,7 +722,7 @@ const toComparisonGroups = (section?: ChartSection): ComparisonSubGroup[] => {
       groups.set(p.group, []);
       order.push(p.group);
     }
-    const formatters = CHART_PARAM_FORMATTERS[p.code];
+    const formatters = isSenior ? SENIOR_PARAM_FORMATTERS(p.code) : CHART_PARAM_FORMATTERS[p.code];
     groups.get(p.group)!.push({
       id: p.code,
       code: p.code,
@@ -776,6 +800,8 @@ const normalizeAcademicRecords = (raw: unknown): AcademicRecord[] => {
       class9: pickString(r, 'c9'),
       class11: pickString(r, 'c11'),
       class12: pickString(r, 'c12'),
+      key,
+      subjectName: pickString(r, 'subject') || undefined,
       isOther: key === 'other',
       specifiedLabel: specifiedLabel || undefined,
     };
@@ -839,6 +865,11 @@ const toTraitRow = (s: EnrichedTraitScore, no: number): TraitAssessmentItem => (
 const emptyNotesFor = (codes: string[]): Record<string, string> =>
   Object.fromEntries(codes.map(c => [c, '']));
 
+const notesFrom = (
+  noteFor: (code: string) => string,
+  codes: string[]
+): Record<string, string> => Object.fromEntries(codes.map(c => [c, noteFor(c)]));
+
 export const mapChartToFormData = (
   chart: CounsellorChartResponse,
   sessionId: string
@@ -846,6 +877,7 @@ export const mapChartToFormData = (
   const notes = chart.counsellor.notes;
   const noteFor = (code: string) => notes[code] ?? '';
 
+  const isSenior = isClass1112(chart.ourChampion.class);
   const preByKey = new Map(chart.preCounselling.map(s => [s.key, s]));
   const report = chart.assessment;
 
@@ -1085,6 +1117,7 @@ export const mapChartToFormData = (
     studentInfo: {
       studentName: dedupeFullName(chart.ourChampion.name),
       className: [chart.ourChampion.class, chart.ourChampion.division].filter(Boolean).join(' - '),
+      stream: [chart.ourChampion.streamLabel, chart.ourChampion.subStreamLabel].filter(Boolean).join(' - '),
       instituteName: chart.ourChampion.institute,
       fatherName: chart.ourChampion.fatherName ?? '',
       fatherOccupation: chart.ourChampion.fatherOccupationCompany,
@@ -1095,11 +1128,11 @@ export const mapChartToFormData = (
       academicTrendNotes: '',
     },
     sectionA: {
-      comparisonGroups: toComparisonGroups(preByKey.get('academics')),
+      comparisonGroups: toComparisonGroups(preByKey.get('academics'), isSenior),
       synthesisNotes: { A1: noteFor('A1'), A2: noteFor('A2'), A3: noteFor('A3'), A4: noteFor('A4'), A5: noteFor('A5') },
     },
     sectionB: {
-      comparisonGroups: toComparisonGroups(preByKey.get('strengths')),
+      comparisonGroups: toComparisonGroups(preByKey.get('strengths'), isSenior),
       synthesisNotesPre: { B1: noteFor('B1'), B2: noteFor('B2'), B3: noteFor('B3'), B4: noteFor('B4'), B5: noteFor('B5') },
       traitsTable,
       summaryStrip: {
@@ -1153,11 +1186,11 @@ export const mapChartToFormData = (
       },
     },
     sectionC: {
-      comparisonGroups: toComparisonGroups(preByKey.get('compass')),
+      comparisonGroups: toComparisonGroups(preByKey.get('compass'), isSenior),
       synthesisNotesPre: { D1: noteFor('D1'), D2: noteFor('D2'), D3: noteFor('D3'), D4: noteFor('D4'), D5: noteFor('D5') },
       streamFitTable,
       whyThisStream1: chart.counsellor.whyThisStream?.whyThisStream1 ?? '',
-      synthesisNotesE: { E1: noteFor('E1'), E2: noteFor('E2'), E3: noteFor('E3'), E4: noteFor('E4'), E5: noteFor('E5'), E6: noteFor('E6') },
+      synthesisNotesE: notesFrom(noteFor, ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'E9', 'E10']),
       graduationTable,
       whyThisStream2: chart.counsellor.whyThisStream?.whyThisStream2 ?? '',
       // No backend field for a 3rd (graduation-fit) synthesis note group — F1-F3 is
@@ -1180,7 +1213,7 @@ export const mapChartToFormData = (
     sectionD: {
       indicators: reliabilityIndicators,
       mirrorPairs,
-      synthesisNotes: { F1: noteFor('F1'), F2: noteFor('F2'), F3: noteFor('F3') },
+      synthesisNotes: notesFrom(noteFor, ['F1', 'F2', 'F3', 'F4', 'F5']),
     },
     sectionE: {
       roadmapGrid: (chart.counsellor.roadmapGrid ?? {
@@ -1192,11 +1225,89 @@ export const mapChartToFormData = (
       academicCareerAlignment: chart.counsellor.alignmentRating
         ? alignmentToDisplay[chart.counsellor.alignmentRating]
         : 'Not Yet Assessed',
-      synthesisNotes: { G1: noteFor('G1'), G2: noteFor('G2'), G3: noteFor('G3'), G4: noteFor('G4') },
+      synthesisNotes: notesFrom(noteFor, ['G1', 'G2', 'G3', 'G4', 'G5']),
     },
     sectionF: {
-      comparisonGroups: toComparisonGroups(preByKey.get('goals')),
-      synthesisNotes: { H1: noteFor('H1'), H2: noteFor('H2'), H3: noteFor('H3'), H4: noteFor('H4') },
+      comparisonGroups: toComparisonGroups(preByKey.get('goals'), isSenior),
+      synthesisNotes: notesFrom(noteFor, ['H1', 'H2', 'H3', 'H4', 'H5', 'I1', 'I2', 'I3', 'I4', 'I5']),
+    },
+  };
+};
+
+// Rows the counsellor added themselves: manual entries, or career-library picks (their ids
+// are timestamped, unlike the index/`-auto-` ids of assessment-derived rows).
+const isCounsellorRow = (row: { id: string; isManualEntry?: boolean }) =>
+  !!row.isManualEntry || /^[a-z]+-\d{13}$/.test(row.id);
+
+const refreshRows = <T extends { id: string; isManualEntry?: boolean }>(
+  fresh: T[],
+  current: T[],
+  max: number,
+  keyOf: (row: T) => string
+): T[] => {
+  const own = current.filter(isCounsellorRow);
+  const ownKeys = new Set(own.map(keyOf));
+  return [
+    ...fresh.filter(row => !ownKeys.has(keyOf(row))).slice(0, Math.max(0, max - own.length)),
+    ...own,
+  ];
+};
+
+// Saved career tables otherwise stay as they were, so after a re-score (mirror pair
+// amendment) rebuild them from the new assessment, keeping the counsellor's own rows.
+export const refreshCareerTables = (
+  chart: CounsellorChartResponse,
+  sessionId: string
+): CounsellorFormChartData => {
+  const current = mapChartToFormData(chart, sessionId);
+  const fresh = mapChartToFormData(
+    {
+      ...chart,
+      counsellor: {
+        ...chart.counsellor,
+        streamFitTable: null,
+        graduationTable: null,
+        careerCompassClusterTable: null,
+        careerCompassTable: null,
+        entranceExamsTable: chart.entranceExamsTable ?? null,
+        collegesTable: chart.collegesTable ?? null,
+      },
+    },
+    sessionId
+  );
+  const now = current.sectionC;
+  const next = fresh.sectionC;
+  return {
+    ...current,
+    sectionC: {
+      ...now,
+      streamFitTable: refreshRows(
+        next.streamFitTable,
+        now.streamFitTable,
+        isClass1112(current.studentInfo.className) ? 1 : 2,
+        r => fitKey(r.mainStream, r.subStream)
+      ),
+      graduationTable: refreshRows(next.graduationTable, now.graduationTable, 3, r =>
+        fitKey(r.mainStream, r.subStream)
+      ),
+      careerCompassClusterTable: refreshRows(
+        next.careerCompassClusterTable ?? [],
+        now.careerCompassClusterTable ?? [],
+        3,
+        r => fitKey(r.cluster, r.industry, r.domain)
+      ),
+      careerCompassTable: refreshRows(next.careerCompassTable, now.careerCompassTable, 6, r =>
+        fitKey(r.domain)
+      ),
+      collegesTable: refreshRows(next.collegesTable ?? [], now.collegesTable ?? [], 6, r =>
+        r.collegeName.toLowerCase()
+      ),
+      entranceExamsTable: refreshRows(
+        next.entranceExamsTable ?? [],
+        now.entranceExamsTable ?? [],
+        6,
+        r => r.fullName.toLowerCase()
+      ),
     },
   };
 };
@@ -1240,7 +1351,7 @@ export const emptyFormData = (sessionId: string, studentId: string): CounsellorF
     synthesisNotesPre: emptyNotesFor(['D1', 'D2', 'D3', 'D4', 'D5']),
     streamFitTable: [],
     whyThisStream1: '',
-    synthesisNotesE: emptyNotesFor(['E1', 'E2', 'E3', 'E4', 'E5', 'E6']),
+    synthesisNotesE: emptyNotesFor(['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'E9', 'E10']),
     graduationTable: [],
     whyThisStream2: '',
     synthesisNotesF: emptyNotesFor(['F1', 'F2', 'F3', 'F4', 'F5', 'F6']),
@@ -1250,7 +1361,7 @@ export const emptyFormData = (sessionId: string, studentId: string): CounsellorF
     careerCompassTable: [],
     fitScoreLookup: { stream: {}, graduation: {}, domain: {}, industry: {} },
   },
-  sectionD: { indicators: [], mirrorPairs: [], synthesisNotes: emptyNotesFor(['F1', 'F2', 'F3']) },
+  sectionD: { indicators: [], mirrorPairs: [], synthesisNotes: emptyNotesFor(['F1', 'F2', 'F3', 'F4', 'F5']) },
   sectionE: {
     roadmapGrid: {
       nowSkills: '', nowActivities: '', nowHabits: '',
@@ -1259,9 +1370,9 @@ export const emptyFormData = (sessionId: string, studentId: string): CounsellorF
     },
     scriItems: [],
     academicCareerAlignment: 'Not Yet Assessed',
-    synthesisNotes: emptyNotesFor(['G1', 'G2', 'G3', 'G4']),
+    synthesisNotes: emptyNotesFor(['G1', 'G2', 'G3', 'G4', 'G5']),
   },
-  sectionF: { comparisonGroups: [], synthesisNotes: emptyNotesFor(['H1', 'H2', 'H3', 'H4']) },
+  sectionF: { comparisonGroups: [], synthesisNotes: emptyNotesFor(['H1', 'H2', 'H3', 'H4', 'H5', 'I1', 'I2', 'I3', 'I4', 'I5']) },
 });
 
 const stripFitScore = <T extends { fitScore?: number }>(row: T): Omit<T, 'fitScore'> => {

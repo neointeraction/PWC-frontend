@@ -41,6 +41,8 @@ export interface MatrixRow {
   key: string;
   label: string;
   labelEditable?: boolean;
+  // Row may be left blank even when the question is required (mirrors backend).
+  optional?: boolean;
 }
 
 export interface MatrixOptions {

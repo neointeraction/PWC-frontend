@@ -14,7 +14,8 @@ export const GlobalStyle = createGlobalStyle`
   }
 
   body {
-    font-family: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto,
+    /* 'Noto Sans' is here for the rupee sign, which Lato lacks — see index.html. */
+    font-family: 'Lato', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto,
       Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
     font-size: ${({ theme }) => theme.fontSize.base};
     line-height: ${({ theme }) => theme.lineHeight.normal};

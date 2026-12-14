@@ -34,16 +34,15 @@ interface Step1SectionAProps {
 
 // Class 11 / 12 Academic Record rows (Q1 table of the pre-counselling form).
 const SENIOR_ACADEMIC_ROWS = [
-  'Stream',
-  'First Language',
-  'Second Language',
-  'Subject 1',
-  'Subject 2',
-  'Subject 3',
-  'Subject 4',
-  'Subject 5',
-  'Subject 6',
-  'Subject 7',
+  { key: 'first_language', label: 'First Language' },
+  { key: 'second_language', label: 'Second Language' },
+  { key: 'subject_1', label: 'Subject 1' },
+  { key: 'subject_2', label: 'Subject 2' },
+  { key: 'subject_3', label: 'Subject 3' },
+  { key: 'subject_4', label: 'Subject 4' },
+  { key: 'subject_5', label: 'Subject 5' },
+  { key: 'subject_6', label: 'Subject 6' },
+  { key: 'subject_7', label: 'Subject 7' },
 ];
 
 const seniorSynthesisRowsDef = [
@@ -129,11 +128,16 @@ export const Step1SectionA: React.FC<Step1SectionAProps> = ({
               <CompTableHeaderCell>Class 12</CompTableHeaderCell>
             </CompTableHeaderRow>
 
-            {SENIOR_ACADEMIC_ROWS.map((label, i) => {
-              const rec = studentInfo.academicRecords[i];
+            {SENIOR_ACADEMIC_ROWS.map(({ key, label }) => {
+              const rec = studentInfo.academicRecords.find(r => r.key === key);
+              const isLanguage = key.endsWith('_language');
               return (
-                <CompDataRow key={label} style={{ gridTemplateColumns: '220px 1fr 1fr' }}>
-                  <CompParamCell>{label}</CompParamCell>
+                <CompDataRow key={key} style={{ gridTemplateColumns: '220px 1fr 1fr' }}>
+                  {/* Subject rows show the name the student typed; language rows keep the
+                      "First Language:" prefix so the two can be told apart. */}
+                  <CompParamCell>
+                    {!rec?.subjectName ? label : isLanguage ? `${label}: ${rec.subjectName}` : rec.subjectName}
+                  </CompParamCell>
                   <CompResponseCell style={{ borderLeft: 'none' }}>
                     <ReadOnlyField>{rec?.class11}</ReadOnlyField>
                   </CompResponseCell>

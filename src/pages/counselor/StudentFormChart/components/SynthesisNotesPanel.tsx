@@ -22,6 +22,8 @@ interface SynthesisNotesPanelProps {
   title?: string;
   rows: SynthesisNoteRowDef[];
   notes: Record<string, string>;
+  // Additional free-comment rows after `rows`, with no guidance text.
+  extraCodes?: string[];
   onChangeNote: (code: string, value: string) => void;
 }
 
@@ -29,11 +31,13 @@ export const SynthesisNotesPanel: React.FC<SynthesisNotesPanelProps> = ({
   title = 'Counsellor Notes',
   rows,
   notes,
+  extraCodes = [],
   onChangeNote,
 }) => {
   const isReadOnly = useIsReadOnly();
   // A read-only print skips blank note slots — they'd only add "No notes added" lines.
-  const hasAnyNote = rows.some(rowDef => (notes[rowDef.code] || '').trim());
+  const allRows: SynthesisNoteRowDef[] = [...rows, ...extraCodes.map(code => ({ code, placeholder: '' }))];
+  const hasAnyNote = allRows.some(rowDef => (notes[rowDef.code] || '').trim());
 
   return (
     <SynthesisPanel $readOnly={isReadOnly}>
@@ -43,15 +47,19 @@ export const SynthesisNotesPanel: React.FC<SynthesisNotesPanelProps> = ({
       </SynthesisPanelHeader>
 
       <SynthesisRowList>
-        {rows.map((rowDef, index) => {
+        {allRows.map((rowDef, index) => {
           const value = notes[rowDef.code] || '';
-          const guidance = rowDef.placeholder || `Enter counsellor synthesis note ${index + 1}...`;
+          const guidance = rowDef.placeholder ?? `Enter counsellor synthesis note ${index + 1}...`;
           const placeholder = isReadOnly && !value ? 'No notes added' : guidance;
           return (
             <SynthesisRow key={rowDef.code} $printHidden={isReadOnly && !value.trim()}>
-              <Tooltip content={guidance} position="right">
+              {guidance ? (
+                <Tooltip content={guidance} position="right">
+                  <SynthesisCodeLabel $readOnly={isReadOnly}>{index + 1}</SynthesisCodeLabel>
+                </Tooltip>
+              ) : (
                 <SynthesisCodeLabel $readOnly={isReadOnly}>{index + 1}</SynthesisCodeLabel>
-              </Tooltip>
+              )}
               <AutoSizeTextarea
                 value={value}
                 onChange={e => onChangeNote(rowDef.code, e.target.value)}

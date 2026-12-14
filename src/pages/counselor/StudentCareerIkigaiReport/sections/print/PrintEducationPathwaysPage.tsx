@@ -7,12 +7,15 @@ import {
   PrintSectionRule,
   PrintTable,
   PrintPlaceholderNote,
+  PrintBody,
 } from '../../StudentCareerIkigaiReportPage.print.styles';
 import { PrintPageChrome } from './PrintPageChrome';
 import { orCompilingData } from '../CompilingData';
 import { PrintInsightsSection, NoteEntry } from './PrintInsightsSection';
 
 interface PrintEducationPathwaysPageProps {
+  // Class 11 / 12 lists three colleges and three exams, with that report's columns.
+  isSenior?: boolean;
   gradeClass: string;
   colleges: CollegesAfterItemJson[] | null | undefined;
   exams: EntranceExamItemJson[] | null | undefined;
@@ -66,13 +69,21 @@ export const PrintEducationPathwaysPage: React.FC<PrintEducationPathwaysPageProp
   colleges,
   exams,
   notesE,
+  isSenior,
 }) => (
   <PrintPageChrome gradeClass={gradeClass}>
     <PrintSectionTitle>Education Pathways</PrintSectionTitle>
     <PrintSectionSubtitle>Indicative · Based on Graduation Stream Chosen</PrintSectionSubtitle>
     <PrintSectionRule />
 
-    <PrintSectionTitle as="h3" style={{ fontSize: '14px' }}>
+    {isSenior && (
+      <PrintBody>
+        In this section, you will find details of colleges shortlisted for Graduate admission and
+        the entrance exams to target.
+      </PrintBody>
+    )}
+
+    <PrintSectionTitle as="h3" data-toc="colleges" style={{ fontSize: '14px' }}>
       Colleges Shortlisted after Class 11&amp;12
     </PrintSectionTitle>
     {colleges && colleges.length > 0 ? (
@@ -81,22 +92,22 @@ export const PrintEducationPathwaysPage: React.FC<PrintEducationPathwaysPageProp
           <tr>
             <th>College Name</th>
             <th>Location</th>
+            {isSenior && <th>Type</th>}
             <th>Course</th>
             <th>Entrance Exam</th>
             <th>Ranking</th>
-            <th>Placement Salary</th>
             <th>Website</th>
           </tr>
         </thead>
         <tbody>
-          {colleges.map(college => (
+          {colleges.slice(0, isSenior ? 3 : undefined).map(college => (
             <tr key={college.id}>
               <td>{orCompilingData(college.collegeName)}</td>
               <td>{orCompilingData(college.location)}</td>
+              {isSenior && <td>{orCompilingData(college.type)}</td>}
               <td>{orCompilingData(college.course)}</td>
               <td>{orCompilingData(college.entranceExam)}</td>
               <td>{orCompilingData(college.ranking)}</td>
-              <td>{orCompilingData(college.placementSalary)}</td>
               <td>{orCompilingData(college.website)}</td>
             </tr>
           ))}
@@ -108,17 +119,20 @@ export const PrintEducationPathwaysPage: React.FC<PrintEducationPathwaysPageProp
       </PrintPlaceholderNote>
     )}
 
-    <PrintSectionTitle as="h3" style={{ fontSize: '14px', marginTop: '10px' }}>
+    <PrintSectionTitle as="h3" data-toc="exams" style={{ fontSize: '14px', marginTop: '10px' }}>
       Entrance Exams to Prepare
     </PrintSectionTitle>
     {exams && exams.length > 0 ? (
       <PrintExamGrid>
-        {exams.map(exam => (
+        {exams.slice(0, isSenior ? 3 : undefined).map((exam, index) => (
           <PrintExamCard key={exam.id}>
-            <PrintExamHeader>{orCompilingData(exam.fullName)}</PrintExamHeader>
+            <PrintExamHeader>
+              {isSenior && `Exam ${index + 1}: `}
+              {orCompilingData(exam.fullName)}
+            </PrintExamHeader>
             <PrintExamBody>
               <div>
-                <strong>Conducted by:</strong> {orCompilingData(exam.conductingBody)}
+                <strong>{isSenior ? 'Conducting Body' : 'Conducted by'}:</strong> {orCompilingData(exam.conductingBody)}
               </div>
               <div>
                 <strong>Level:</strong> {orCompilingData(exam.level)}
@@ -133,7 +147,7 @@ export const PrintEducationPathwaysPage: React.FC<PrintEducationPathwaysPageProp
                 <strong>Exam Month:</strong> {orCompilingData(exam.examMonth)}
               </div>
               <div>
-                <strong>Website:</strong> {orCompilingData(exam.urlLink)}
+                <strong>{isSenior ? 'URL Link' : 'Website'}:</strong> {orCompilingData(exam.urlLink)}
               </div>
             </PrintExamBody>
           </PrintExamCard>

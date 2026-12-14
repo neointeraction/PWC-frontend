@@ -11,13 +11,13 @@ export interface PortfolioItem {
   title: string;
   description: string;
   tags: string[];
-  date: string; // YYYY-MM (for counsellor-assigned items: completion month, '' until set)
-  // 'counsellor' = synced from the counsellor chart; the student only edits status + date.
+  date: string; // completion date YYYY-MM-DD, '' until completed (older entries: YYYY-MM)
+  // 'counsellor' = synced from the counsellor chart; its tags stay with the counsellor.
   source: 'student' | 'counsellor';
   status: PortfolioStatus | null;
 }
 
-export type PortfolioItemInput = Omit<PortfolioItem, 'id' | 'source' | 'status'>;
+export type PortfolioItemInput = Omit<PortfolioItem, 'id' | 'source'>;
 export type PortfolioItemPatch = Partial<Pick<PortfolioItem, 'title' | 'description' | 'tags' | 'date' | 'status'>>;
 
 export type WishList = [string, string]; // career card `cardKey`s ('' = empty slot)
