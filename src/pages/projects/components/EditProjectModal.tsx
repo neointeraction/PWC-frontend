@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RiCheckLine } from 'react-icons/ri';
 import { Modal } from '@/components/Modal';
@@ -6,10 +6,9 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 // import { Select } from '@/components/Select';
 import { DatePicker } from '@/components/DatePicker';
-import { useProjectStore } from '@/store/project.store';
 import { projectService } from '@/services/project.service';
 import { useToast } from '@/hooks';
-import { Project, ProjectStatus } from '@/types/project.types';
+import { InstituteDetails, Project, ProjectStatus } from '@/types/project.types';
 import {
   WizardContent,
   FooterRightSection,
@@ -38,7 +37,21 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({
 }) => {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { instituteDetails, setInstituteDetails } = useProjectStore();
+  // Local on purpose: the project store holds the create wizard's draft, so writing the
+  // edited project there would pre-fill the next "Add Project".
+  const [instituteDetails, setDetails] = useState<InstituteDetails>({
+    instituteId: '',
+    name: '',
+    email: '',
+    location: '',
+    phone: '',
+    validFrom: '',
+    validTo: '',
+  });
+  const setInstituteDetails = useCallback(
+    (details: Partial<InstituteDetails>) => setDetails(prev => ({ ...prev, ...details })),
+    []
+  );
 
   const [projectStatus, setProjectStatus] = useState<ProjectStatus>('active');
 
